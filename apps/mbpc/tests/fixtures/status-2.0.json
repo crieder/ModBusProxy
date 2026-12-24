@@ -1,0 +1,15 @@
+{
+  "service": "mbp-modbus-proxy",
+  "produkt": {
+    "name": "ModBusProxy",
+    "kuerzel": "MBP",
+    "id": "mbp",
+    "version": "2.0.0",
+    "untertitel": "Modbus-Proxy",
+    "pro_kuerzel": "MBPP",
+    "pro_url": "",
+    "pro": true
+  },
+  "uptime_s": 74921,
+  "devices": []
+}

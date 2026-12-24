@@ -1,0 +1,384 @@
+//! MBP desktop (Windows): runs the proxy in this process, shows the control page in a window and sits in the
+//! tray. Closing the window hides it, the proxy keeps running.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod logfile;
+mod seite;
+mod server;
+mod texte;
+
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use mbp_core::edition;
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::webview::Color;
+use tauri::{AppHandle, Manager, RunEvent, Theme, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_window_state::StateFlags;
+use texte::{t, tn};
+
+const MAIN: &str = "main";
+/// small window: name, version, license, third-party licenses, privacy
+const INFO: &str = "info";
+/// third-party licenses, shipped as a resource (tauri.conf.json)
+const NOTICES: &str = "THIRD-PARTY-NOTICES.txt";
+/// privacy policy on the control page (relative to its root URL)
+const PRIVACY_PATH: &str = "info#datenschutz";
+/// Autostart argument: start in the tray without showing the window
+const ARG_TRAY: &str = "--tray";
+const WINDOW_SIZE: (f64, f64) = (1280.0, 860.0);
+const WINDOW_MIN: (f64, f64) = (1000.0, 560.0);
+const INFO_SIZE: (f64, f64) = (440.0, 440.0);
+/// --bg of base.css, light and dark: window background before the page paints
+const BG_LIGHT: Color = Color(0xf4, 0xf6, 0xf9, 0xff);
+const BG_DARK: Color = Color(0x08, 0x0d, 0x22, 0xff);
+const LOAD_TIMEOUT: Duration = Duration::from_secs(15);
+const TOOLTIP_EVERY: Duration = Duration::from_secs(5);
+/// desktop.json key: the one-time "runs on in the tray" notice was shown
+const FLAG_TRAY_NOTICE: &str = "tray_hinweis_gezeigt";
+/// saved by the window-state plugin; visibility stays ours (--tray)
+const WINDOW_FLAGS: StateFlags = StateFlags::SIZE.union(StateFlags::POSITION).union(StateFlags::MAXIMIZED);
+
+enum Phase {
+    Starting,
+    Ready(server::Server),
+    Failed(String),
+}
+
+struct Shared {
+    phase: Mutex<Phase>,
+    /// start attempt counter: a timeout only applies to its own attempt
+    attempt: AtomicU64,
+}
+
+fn shared(app: &AppHandle) -> tauri::State<'_, Shared> {
+    app.state::<Shared>()
+}
+
+fn eval(app: &AppHandle, script: &str) {
+    if let Some(w) = app.get_webview_window(MAIN) {
+        let _ = w.eval(script);
+    }
+}
+
+fn show_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(MAIN) {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+fn tooltip_text(app: &AppHandle) -> String {
+    match &*shared(app).phase.lock().unwrap_or_else(|e| e.into_inner()) {
+        Phase::Starting => t("tooltip_start"),
+        Phase::Failed(_) => t("tooltip_fehler"),
+        Phase::Ready(s) => match s.counts() {
+            (_, bad) if bad > 0 => tn("tooltip_stoerung", bad),
+            (ok, _) => tn("tooltip_verbunden", ok),
+        },
+    }
+}
+
+fn update_tooltip(app: &AppHandle) {
+    if let Some(tray) = app.tray_by_id(edition::ID) {
+        let _ = tray.set_tooltip(Some(tooltip_text(app)));
+    }
+}
+
+fn control_url(app: &AppHandle) -> Option<String> {
+    match &*shared(app).phase.lock().unwrap_or_else(|e| e.into_inner()) {
+        Phase::Ready(s) => Some(s.url.clone()),
+        _ => None,
+    }
+}
+
+fn navigate(app: &AppHandle, url: &str) {
+    if let (Some(w), Ok(u)) = (app.get_webview_window(MAIN), url.parse()) {
+        let _ = w.navigate(u);
+    }
+}
+
+/// Starts (or restarts after a failure) the in-process server; the loading page shows the progress.
+fn launch(app: &AppHandle) {
+    let n = {
+        let sh = shared(app);
+        *sh.phase.lock().unwrap_or_else(|e| e.into_inner()) = Phase::Starting;
+        sh.attempt.fetch_add(1, Ordering::SeqCst) + 1
+    };
+    eval(app, &seite::show(&t("laden"), false));
+    update_tooltip(app);
+    let h = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let result = server::start().await;
+        let url = {
+            let sh = shared(&h);
+            let mut phase = sh.phase.lock().unwrap_or_else(|e| e.into_inner());
+            match result {
+                Ok(s) => {
+                    let url = s.url.clone();
+                    *phase = Phase::Ready(s);
+                    Some(url)
+                }
+                Err(e) => {
+                    *phase = Phase::Failed(e);
+                    None
+                }
+            }
+        };
+        match url {
+            Some(u) => navigate(&h, &u),
+            None => {
+                if let Phase::Failed(e) = &*shared(&h).phase.lock().unwrap_or_else(|e| e.into_inner()) {
+                    log::error!("{e}");
+                }
+                eval(&h, &seite::show_failed(&server::log_path()));
+                show_main(&h); // an error is always shown, also after a start in the tray
+            }
+        }
+        update_tooltip(&h);
+    });
+    let h = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(LOAD_TIMEOUT).await;
+        let sh = shared(&h);
+        let late = sh.attempt.load(Ordering::SeqCst) == n && matches!(*sh.phase.lock().unwrap_or_else(|e| e.into_inner()), Phase::Starting);
+        if late {
+            eval(&h, &seite::show(&t("laden_fehler"), true));
+        }
+    });
+}
+
+/// [Erneut versuchen] on the loading page: open the control page if it is up, otherwise start again.
+fn retry(app: &AppHandle) {
+    if let Some(u) = control_url(app) {
+        navigate(app, &u);
+        return;
+    }
+    let failed = matches!(*shared(app).phase.lock().unwrap_or_else(|e| e.into_inner()), Phase::Failed(_));
+    if failed {
+        launch(app);
+    } else {
+        eval(app, &seite::show(&t("laden"), false)); // still starting: keep waiting
+    }
+}
+
+/// Quit, asking first while systems are connected to the proxy.
+fn quit(app: &AppHandle) {
+    let ask = matches!(&*shared(app).phase.lock().unwrap_or_else(|e| e.into_inner()), Phase::Ready(s) if s.has_clients());
+    if !ask {
+        app.exit(0);
+        return;
+    }
+    let h = app.clone();
+    app.dialog()
+        .message(t("beenden_frage"))
+        .title(edition::NAME)
+        .buttons(MessageDialogButtons::OkCancelCustom(t("beenden_ja"), t("beenden_nein")))
+        .show(move |yes| {
+            if yes {
+                h.exit(0);
+            }
+        });
+}
+
+fn set_background(w: &tauri::WebviewWindow) {
+    let dark = matches!(w.theme(), Ok(Theme::Dark));
+    let _ = w.set_background_color(Some(if dark { BG_DARK } else { BG_LIGHT }));
+}
+
+fn open_file(path: &std::path::Path) {
+    if let Err(e) = std::process::Command::new("explorer").arg(path).spawn() {
+        log::warn!("{}: {e}", path.display());
+    }
+}
+
+/// Privacy policy lives only on the control page: open it there in the main window and bring that to the front.
+fn show_privacy(app: &AppHandle) {
+    if let Some(u) = control_url(app) {
+        navigate(app, &format!("{u}{PRIVACY_PATH}"));
+    }
+    show_main(app);
+}
+
+/// Info window from the tray (legal requirement): opens once, a second click brings it to the front.
+fn show_info(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(INFO) {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        return;
+    }
+    let Ok(url) = seite::info_url().parse() else { return };
+    let h = app.clone();
+    let built = WebviewWindowBuilder::new(app, INFO, WebviewUrl::External(url))
+        .title(t("info_titel"))
+        .inner_size(INFO_SIZE.0, INFO_SIZE.1)
+        .resizable(false)
+        .minimizable(false)
+        .maximizable(false)
+        .center()
+        .on_navigation(move |url| {
+            match url.host_str() {
+                Some(seite::NOTICES_HOST) => match h.path().resource_dir() {
+                    Ok(dir) => open_file(&dir.join(NOTICES)),
+                    Err(e) => log::warn!("{NOTICES}: {e}"),
+                },
+                Some(seite::PRIVACY_HOST) => {
+                    let h = h.clone();
+                    tauri::async_runtime::spawn(async move { show_privacy(&h) });
+                }
+                _ => return true,
+            }
+            false
+        })
+        .build();
+    match built {
+        Ok(w) => set_background(&w),
+        Err(e) => log::warn!("Info: {e}"),
+    }
+}
+
+fn on_close(w: &tauri::Window) {
+    let _ = w.hide();
+    if !server::flag(FLAG_TRAY_NOTICE) {
+        server::set_flag(FLAG_TRAY_NOTICE);
+        let _ = w.app_handle().notification().builder().title(edition::NAME).body(t("tray_hinweis")).show();
+    }
+}
+
+fn autostart_on(app: &AppHandle) -> bool {
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+/// Tray icon from the small version only, in the size Windows uses at the current scaling
+/// (16 px at 100 %, 20 at 125 %, 24 at 150 %, 32 from 200 %), so nothing is scaled.
+fn tray_png(app: &AppHandle) -> &'static [u8] {
+    let scale = app.primary_monitor().ok().flatten().map_or(1.0, |m| m.scale_factor());
+    match scale {
+        s if s >= 2.0 => include_bytes!("../icons/tray-32.png"),
+        s if s >= 1.5 => include_bytes!("../icons/tray-24.png"),
+        s if s >= 1.25 => include_bytes!("../icons/tray-20.png"),
+        _ => include_bytes!("../icons/tray-16.png"),
+    }
+}
+
+fn tray(app: &AppHandle) -> tauri::Result<()> {
+    let open = MenuItem::with_id(app, "open", t("menu_oeffnen"), true, None::<&str>)?;
+    let browser = MenuItem::with_id(app, "browser", t("menu_browser"), true, None::<&str>)?;
+    let auto = CheckMenuItem::with_id(app, "autostart", t("menu_autostart"), true, autostart_on(app), None::<&str>)?;
+    let info = MenuItem::with_id(app, "info", t("menu_info"), true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", t("menu_beenden"), true, None::<&str>)?;
+    let menu = Menu::with_items(
+        app,
+        &[&open, &browser, &PredefinedMenuItem::separator(app)?, &auto, &PredefinedMenuItem::separator(app)?, &info, &quit_item],
+    )?;
+    let check = auto.clone();
+    let mut b = TrayIconBuilder::with_id(edition::ID)
+        .tooltip(tooltip_text(app))
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(move |app, ev| match ev.id().as_ref() {
+            "open" => show_main(app),
+            "browser" => {
+                if let Some(u) = control_url(app)
+                    && let Err(e) = std::process::Command::new("explorer").arg(&u).spawn()
+                {
+                    log::warn!("Browser: {e}");
+                }
+            }
+            "autostart" => {
+                let al = app.autolaunch();
+                let r = if autostart_on(app) { al.disable() } else { al.enable() };
+                if let Err(e) = r {
+                    log::warn!("Autostart nicht änderbar: {e}");
+                }
+                let _ = check.set_checked(autostart_on(app)); // always show the real state
+            }
+            "info" => show_info(app),
+            "quit" => quit(app),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, ev| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = ev {
+                show_main(tray.app_handle());
+            }
+        });
+    if let Ok(icon) = tauri::image::Image::from_bytes(tray_png(app)) {
+        b = b.icon(icon);
+    }
+    b.build(app)?;
+    let h = app.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            tokio::time::sleep(TOOLTIP_EVERY).await;
+            update_tooltip(&h);
+        }
+    });
+    Ok(())
+}
+
+fn main() {
+    let in_tray = std::env::args().any(|a| a == ARG_TRAY);
+    tauri::Builder::default()
+        // must be the first plugin: a second start only brings this window to the front
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![ARG_TRAY])))
+        .plugin(tauri_plugin_window_state::Builder::new().with_state_flags(WINDOW_FLAGS).with_denylist(&[INFO]).build())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .manage(Shared { phase: Mutex::new(Phase::Starting), attempt: AtomicU64::new(0) })
+        .setup(move |app| {
+            let h = app.handle().clone();
+            let w = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::External(seite::data_url().parse()?))
+                .title(edition::NAME)
+                .inner_size(WINDOW_SIZE.0, WINDOW_SIZE.1)
+                .min_inner_size(WINDOW_MIN.0, WINDOW_MIN.1)
+                .center()
+                .visible(false)
+                .on_navigation(move |url| {
+                    match url.host_str() {
+                        Some(seite::RETRY_HOST) => {
+                            let h = h.clone();
+                            tauri::async_runtime::spawn(async move { retry(&h) });
+                            false
+                        }
+                        Some(seite::LOG_HOST) => {
+                            open_file(&server::log_path());
+                            false
+                        }
+                        _ => true,
+                    }
+                })
+                .build()?;
+            set_background(&w);
+            tray(app.handle())?;
+            if !in_tray {
+                show_main(app.handle());
+            }
+            launch(app.handle());
+            Ok(())
+        })
+        .on_window_event(|w, e| {
+            if let WindowEvent::CloseRequested { api, .. } = e
+                && w.label() == MAIN
+            {
+                api.prevent_close();
+                on_close(w);
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("Tauri-Start")
+        .run(|app, ev| {
+            if let RunEvent::Exit = ev
+                && let Phase::Ready(s) = &*shared(app).phase.lock().unwrap_or_else(|e| e.into_inner())
+            {
+                s.shutdown();
+            }
+        });
+}

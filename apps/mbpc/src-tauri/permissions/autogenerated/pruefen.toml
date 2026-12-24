@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pruefen"
+description = "Enables the pruefen command without any pre-configured scope."
+commands.allow = ["pruefen"]
+
+[[permission]]
+identifier = "deny-pruefen"
+description = "Denies the pruefen command without any pre-configured scope."
+commands.deny = ["pruefen"]

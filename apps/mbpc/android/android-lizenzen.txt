@@ -1,0 +1,33 @@
+# VORLÄUFIG, ERWARTETE BIBLIOTHEKEN. Die genaue Liste steht erst nach dem Gradle-Build fest. Auf dem Build-Rechner
+# nach `tauri android init` mit android/lizenzen.ps1 die tatsächlichen Abhängigkeiten (releaseRuntimeClasspath)
+# auflisten, diese Datei abgleichen und danach diese Notiz entfernen. Zeilen mit „#“ übernimmt lizenzen.py nicht.
+
+Alle unten genannten Bibliotheken stehen unter der Apache License 2.0, sofern nicht anders angegeben.
+Den vollständigen Text der Apache License 2.0 enthält der Anhang (Lizenztext der Crates, z. B. bei tauri).
+
+Tauri-Android-Teil (Kotlin, im Crate tauri und in tauri-cli-Vorlagen enthalten)
+  Lizenz: Apache-2.0 OR MIT
+  Copyright 2019-2025 Tauri Programme within The Commons Conservancy
+  Quelle: https://github.com/tauri-apps/tauri
+
+Kotlin-Standardbibliothek (org.jetbrains.kotlin:kotlin-stdlib)
+  Copyright 2010-2025 JetBrains s.r.o. and Kotlin Programming Language contributors
+  Quelle: https://github.com/JetBrains/kotlin
+
+AndroidX (androidx.core:core-ktx, androidx.appcompat:appcompat, androidx.activity:activity-ktx,
+androidx.webkit:webkit, androidx.lifecycle:*, androidx.fragment:fragment, androidx.annotation:annotation
+sowie deren AndroidX-Abhängigkeiten)
+  Copyright The Android Open Source Project
+  Quelle: https://android.googlesource.com/platform/frameworks/support
+
+Material Components for Android (com.google.android.material:material)
+  Copyright Google LLC
+  Quelle: https://github.com/material-components/material-components-android
+
+Jackson (com.fasterxml.jackson.core:jackson-databind, jackson-core, jackson-annotations; vom Tauri-Android-Teil genutzt)
+  Copyright FasterXML, LLC
+  Quelle: https://github.com/FasterXML/jackson
+
+kotlinx.coroutines (org.jetbrains.kotlinx:kotlinx-coroutines-android, falls im Classpath)
+  Copyright 2016-2025 JetBrains s.r.o. and Kotlin Programming Language contributors
+  Quelle: https://github.com/Kotlin/kotlinx.coroutines

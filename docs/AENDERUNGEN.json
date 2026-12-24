@@ -1,0 +1,26 @@
+[
+  {
+    "version": "2.0.0",
+    "date": "2026-12-29",
+    "new": [
+      { "de": ["Neu in Rust", "ein schlankes Programm ohne Laufzeitumgebung, als Container rund 6 MB groß und mit wenigen MB Arbeitsspeicher"],
+        "en": ["Rewritten in Rust", "one lean program without a runtime, about 6 MB as a container and a few MB of memory"] },
+      { "de": ["Eine Verbindung je Gerät", "beliebig viele Smart-Home-Systeme teilen sich einen Modbus-TCP-Zugang, mit Zwischenspeicher und Warteschlange"],
+        "en": ["One connection per device", "any number of smart home systems share one Modbus TCP link, with cache and queue"] },
+      { "de": ["Schreiben nur nach Regel", "erlaubte Register und Wertebereiche je Gerät, Schreibrecht je Gerät für höchstens ein System, nie zwei zugleich, jeder Schreibversuch protokolliert"],
+        "en": ["Writes only by rule", "allowed registers and value ranges per device, write access for at most one system per device, never two at once, every write attempt logged"] },
+      { "de": ["Normal, Getrennt, Demo", "je System und Gerät umschaltbar, Demo liefert plausible Werte ohne Zugriff auf das Gerät"],
+        "en": ["Normal, cut off, demo", "switchable per system and device, demo returns plausible values without touching the device"] },
+      { "de": ["Ausfallverhalten", "je System durchreichen, wiederholen oder letzten gültigen Wert liefern, mit Ausfallstatistik"],
+        "en": ["Failure handling", "per system pass through, retry or return the last valid value, with outage statistics"] },
+      { "de": ["Steuerseite", "Geräte, Systeme, Register mit Erklärung und Ereignisse im Browser, hell und dunkel"],
+        "en": ["Control page", "devices, systems, registers with explanations and events in the browser, light and dark"] },
+      { "de": ["Pro: Energie auf einen Blick", "Autarkie, Netz, Produktion, Speicher und Tages-, Monats- und Jahreswerte"],
+        "en": ["Pro: energy at a glance", "self-sufficiency, grid, production, storage and daily, monthly and yearly values"] },
+      { "de": ["Pro: Energiefluss", "frei bearbeitbarer Baum vom Netz bis zu den Verbrauchern, mit Live-Werten"],
+        "en": ["Pro: energy flow", "freely editable tree from the grid to the consumers, with live values"] },
+      { "de": ["Pro: Moduldaten", "PV-Moduldaten selbst laden oder eigene Module anlegen, geprüft und mit Rückfall"],
+        "en": ["Pro: module data", "load PV module data yourself or add your own modules, checked and with fallback"] }
+    ]
+  }
+]

@@ -1,0 +1,7 @@
+{
+  "name": "ModBusProxy Client",
+  "kurz": "MBPC",
+  "id": "at.foryou.solutions.mbpc",
+  "version": "0.1.0",
+  "quell_tag": "mbpc-v0.1.0"
+}

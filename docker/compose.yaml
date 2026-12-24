@@ -1,0 +1,23 @@
+# ModBusProxy (MBP): Beispiel für Docker Compose.
+# 1. docker/mbp.beispiel.json nach ./config/mbp.json kopieren und Geräte, Systeme und Netze anpassen.
+# 2. docker compose up -d   ->  Steuerseite: http://<Host>:1500/
+# network_mode host, weil MBP die Smart-Home-Systeme an ihrer IP erkennt.
+name: mbp
+services:
+  mbp:
+    image: mbp:2.0.0            # wird bei Veröffentlichung durch das öffentliche Image ersetzt
+    container_name: mbp
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: 64m
+    environment:
+      TZ: Europe/Vienna
+      MBP_CONFIG: /config/mbp.json
+      # MBP_ADMIN_NETS: "127.0.0.1,192.168.1.0/24"
+      # MBP_STATISTIK: "aus"   # Nutzungsstatistik abschalten
+    volumes:
+      - ./config:/config:ro
+      - ./data:/data
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "3"}

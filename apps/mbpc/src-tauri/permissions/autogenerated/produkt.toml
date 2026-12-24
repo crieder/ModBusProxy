@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-produkt"
+description = "Enables the produkt command without any pre-configured scope."
+commands.allow = ["produkt"]
+
+[[permission]]
+identifier = "deny-produkt"
+description = "Denies the produkt command without any pre-configured scope."
+commands.deny = ["produkt"]

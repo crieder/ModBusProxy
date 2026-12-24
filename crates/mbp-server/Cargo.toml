@@ -1,0 +1,20 @@
+[package]
+name = "mbp-server"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "mbp"
+path = "src/main.rs"
+
+[dependencies]
+mbp-core.workspace = true
+mbp-web.workspace = true
+tokio.workspace = true
+log = { workspace = true, features = ["std"] }
+jiff.workspace = true
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("pro"))'] }

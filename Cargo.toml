@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["crates/mbp-core", "crates/mbp-web", "crates/mbp-server"]
+exclude = ["apps"]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2024"
+publish = false
+license = "LicenseRef-PolyForm-Shield-1.0.0"
+
+[workspace.dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util", "signal"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+futures = { version = "0.3", default-features = false, features = ["std"] }
+jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
+log = "0.4"
+getrandom = "0.4"
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+mbp-core = { path = "crates/mbp-core" }
+mbp-web = { path = "crates/mbp-web" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

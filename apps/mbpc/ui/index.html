@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no, email=no, address=no">
+  <title></title>
+  <link rel="stylesheet" href="app.css">
+  <script src="texte.js" defer></script>
+  <script src="erkennung.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header id="leiste" class="leiste" hidden>
+    <button id="pfeil" class="pfeil" type="button">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    </button>
+    <h1 id="seitentitel" tabindex="-1"></h1>
+  </header>
+
+  <main id="start">
+    <header class="kopf">
+      <img src="icon.svg" alt="" width="72" height="72">
+      <h1 data-text="titel"></h1>
+      <p data-text="untertitel"></p>
+    </header>
+
+    <form id="formular" autocomplete="off" novalidate>
+      <label for="adresse" data-text="adresse"></label>
+      <input id="adresse" name="adresse" type="text" inputmode="url" enterkeyhint="go" spellcheck="false"
+             autocapitalize="off" autocorrect="off" aria-describedby="meldung">
+      <p id="meldung" class="meldung" role="alert" hidden>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.75v3.75M8 11v.25"/></svg>
+        <span><strong data-text="fehler_praefix"></strong> <span id="meldungstext"></span></span>
+      </p>
+      <button id="verbinden" type="submit"><span class="kreisel" aria-hidden="true"></span><span id="knopftext"></span></button>
+    </form>
+
+    <section id="zuletzt" hidden>
+      <h2 data-text="zuletzt"></h2>
+      <ul id="liste"></ul>
+    </section>
+
+    <footer class="fuss"><a href="#info" data-text="info"></a></footer>
+  </main>
+
+  <main id="info" hidden>
+    <header class="kopf">
+      <img src="icon.svg" alt="" width="72" height="72">
+      <p class="name" data-text="titel"></p>
+      <p data-text="info_untertitel"></p>
+      <p id="info-version"></p>
+    </header>
+    <ul class="infoliste">
+      <li class="zeile"><p data-text="copyright"></p></li>
+      <li class="zeile"><p data-text="gpl"></p></li>
+      <li><a href="#lizenz" data-text="lizenztext"></a></li>
+      <li><a id="quellcode" data-text="quellcode"></a></li>
+      <li><a href="#dritte" data-text="drittlizenzen"></a></li>
+      <li><a href="#datenschutz" data-text="datenschutz"></a></li>
+      <li class="statistik">
+        <label class="schalter" for="statistik">
+          <span data-text="statistik_schalter"></span>
+          <span class="tgl"><input id="statistik" type="checkbox" role="switch" aria-describedby="statistik-hinweis"><span></span></span>
+        </label>
+        <p id="statistik-hinweis" class="klein" data-text="statistik_hinweis"></p>
+      </li>
+    </ul>
+  </main>
+
+  <main id="text" hidden>
+    <article id="volltext" class="volltext"></article>
+  </main>
+</body>
+</html>

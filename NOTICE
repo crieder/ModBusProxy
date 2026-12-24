@@ -1,0 +1,47 @@
+MBP (ModBusProxy)
+=================
+
+Copyright (C) 2026 Software.Solutions.ForYou.at
+
+MBP is licensed under the PolyForm Shield License 1.0.0, see LICENSE. This is not an open
+source license: the source code is available, but you may not use MBP to provide a product
+that competes with MBP or with any product the licensor provides using MBP. MBP comes as is,
+without any warranty, as far as the law allows (see "No Liability" in LICENSE).
+
+ModBusProxy Client (MBPC, folder apps/mbpc) is licensed separately under the GNU General
+Public License, version 3 only (GPL-3.0-only), see apps/mbpc/LICENSE.
+
+Origin
+------
+MBP and ModBusProxy Client are original works of Software.Solutions.ForYou.at. To the best of the
+licensor's knowledge, the free edition in this repository contains no source code taken from
+other projects, apart from the third-party crates listed in THIRD-PARTY-NOTICES, which are
+used as unmodified dependencies.
+
+Third-party components
+----------------------
+The third-party Rust crates built into MBP and their licenses and copyright notices are listed
+in THIRD-PARTY-NOTICES (distributed with each release). The apps under apps/ list their own
+third-party components.
+
+Name and logo
+-------------
+The MBP and ModBusProxy names and the MBP logo (apps/mbp-desktop/src-tauri/icons/, the
+installer images in apps/mbp-desktop/src-tauri/windows/nsis/ and the brand mark in
+crates/mbp-web/ui/index.html) (C) Software.Solutions.ForYou.at. They are not licensed under
+the PolyForm Shield License 1.0.0.
+
+The ModBusProxy Client, ModBusProxy-Client and MBPC names and the ModBusProxy Client logo (apps/mbpc/ui/icon.svg and the icons
+derived from it in apps/mbpc/src-tauri/icons/) (C) Software.Solutions.ForYou.at. They are not
+licensed under the GPL-3.0.
+
+You may distribute the names and logos with unmodified versions of MBP and ModBusProxy Client. Modified
+versions must use a different name and logo (for ModBusProxy Client: GPL-3.0 section 7 e). See
+LOGO-LICENSE.txt.
+
+Trademarks
+----------
+MBP is an independent project and is not affiliated with, endorsed by or sponsored by
+SolarEdge Technologies or any other manufacturer. SolarEdge and all other product and company
+names are trademarks of their respective holders and are used only to describe compatibility.
+"Modbus" is used only to describe the protocol.

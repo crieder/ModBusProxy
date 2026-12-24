@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Farben (Werte aus crates/mbp-web/ui/base.css); gleiche Namen wie in ui/app.css -->
+<resources>
+    <color name="bg">#080d22</color>
+    <color name="surface">#111a3a</color>
+    <color name="line">#2a3466</color>
+    <color name="ctl_border">#5d6aa8</color>
+    <color name="text_strong">#eef1ff</color>
+    <color name="text_muted">#a3abd3</color>
+    <color name="accent">#9a86ff</color>
+    <color name="on_accent">#0d1430</color>
+    <color name="err_fg">#fb8091</color>
+    <color name="err_solid">#fb8091</color>
+</resources>

@@ -1,0 +1,30 @@
+[package]
+name = "mbpc"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-only"
+description = "ModBusProxy Client: Fernsteuerung für einen laufenden MBP"
+
+[lib]
+name = "mbpc_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+serde_json = "1"
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Nutzungsstatistik: HTTPS mit rustls (ring) und eingebauten Wurzelzertifikaten, ohne OpenSSL; Kennung aus getrandom
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+getrandom = "0.3"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = "s"

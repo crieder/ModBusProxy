@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Nur der lokale Startbildschirm darf Befehle aufrufen, die Steuerseite des MBP nicht",
+  "windows": ["main"],
+  "permissions": ["core:default", "allow-produkt", "allow-pruefen", "allow-lizenztext", "allow-statistik-status", "allow-statistik-setzen"]
+}

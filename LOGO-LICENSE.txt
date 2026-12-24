@@ -1,0 +1,36 @@
+Name and logo
+=============
+
+MBP
+---
+The MBP and ModBusProxy names and the MBP logo, as contained in
+- apps/mbp-desktop/src-tauri/icons/ (application and tray icons),
+- apps/mbp-desktop/src-tauri/windows/nsis/ (installer images) and
+- crates/mbp-web/ui/index.html (brand mark in the page header),
+and all icons and images derived from them, (C) Software.Solutions.ForYou.at.
+
+They are not licensed under the PolyForm Shield License 1.0.0 that covers the MBP source code.
+That license does not grant any right in trademarks, names or logos ("No Other Rights").
+
+ModBusProxy Client (MBPC)
+-------------------------
+The ModBusProxy Client, ModBusProxy-Client and MBPC names and the ModBusProxy Client logo, as contained in
+- apps/mbpc/ui/icon.svg and
+- apps/mbpc/src-tauri/icons/ (including the Android launcher icons),
+and all icons and images derived from them, (C) Software.Solutions.ForYou.at.
+
+They are not licensed under the GNU General Public License, version 3 (GPL-3.0), that covers
+the ModBusProxy Client source code. As an additional term under GPL-3.0 section 7 e, no rights are granted
+under trademark law for the use of these names and this logo.
+
+Permitted use
+-------------
+1. You may distribute the names and logos together with unmodified versions of MBP and ModBusProxy Client,
+   as published by Software.Solutions.ForYou.at.
+2. You may use the names to refer to MBP and ModBusProxy Client, for example to state that your software is
+   compatible with them.
+3. Modified versions (forks, rebuilds with changes) must use a different name and a different
+   logo, and must not suggest that they come from or are endorsed by
+   Software.Solutions.ForYou.at.
+
+Logos must not be altered, redrawn or recoloured. All other rights reserved.

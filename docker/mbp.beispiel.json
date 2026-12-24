@@ -1,0 +1,794 @@
+{
+  "log_level": "INFO",
+  "defaults": {
+    "cache_ttl": 1.5,
+    "timeout": 3.0,
+    "min_gap": 0.0,
+    "backoff_max": 30
+  },
+  "systems": [
+    {
+      "name": "Loxone",
+      "ips": [
+        "192.168.1.20"
+      ],
+      "fallback": {
+        "art": "letzter",
+        "max_alter": 30
+      }
+    },
+    {
+      "name": "Home Assistant",
+      "ips": [
+        "192.168.1.21"
+      ],
+      "fallback": {
+        "art": "letzter",
+        "max_alter": 60
+      }
+    }
+  ],
+  "admin_nets": [
+    "127.0.0.1",
+    "192.168.1.0/24"
+  ],
+  "bind": "0.0.0.0",
+  "status_port": 8098,
+  "ui_port": 1500,
+  "data_dir": "/data",
+  "stats_dir": "/statistik",
+  "devices": [
+    {
+      "name": "Wechselrichter",
+      "title": "Wechselrichter 30 kW",
+      "host": "192.168.1.10",
+      "port": 502,
+      "listen": 1501,
+      "enabled": true,
+      "timeout": 3.0,
+      "write_priority": "keiner",
+      "writable": false,
+      "registers": [
+        {
+          "unit": 1,
+          "addr": 40083,
+          "n": 1,
+          "fc": "3",
+          "typ": "int16",
+          "name": "AC-Leistung",
+          "text": "AC-Wirkleistung des Wechselrichters, mit dem Skalierungsfaktor 40084 zu multiplizieren (Wert × 10^SF).",
+          "link": "https://knowledge-center.solaredge.com/sites/kc/files/sunspec-implementation-technical-note.pdf",
+          "einheit": "W"
+        },
+        {
+          "unit": 1,
+          "addr": 40084,
+          "n": 1,
+          "fc": "3",
+          "typ": "int16",
+          "name": "AC-Leistung Skalierung",
+          "text": "Skalierungsfaktor als Zehnerpotenz für 40083.",
+          "link": "https://knowledge-center.solaredge.com/sites/kc/files/sunspec-implementation-technical-note.pdf",
+          "einheit": ""
+        },
+        {
+          "unit": 1,
+          "addr": 40100,
+          "n": 1,
+          "fc": "3",
+          "typ": "int16",
+          "name": "DC-Leistung",
+          "text": "Leistung, die von den PV-Strings kommt, mit 40101 skaliert.",
+          "link": "https://knowledge-center.solaredge.com/sites/kc/files/sunspec-implementation-technical-note.pdf",
+          "einheit": "W"
+        },
+        {
+          "unit": 1,
+          "addr": 40101,
+          "n": 1,
+          "fc": "3",
+          "typ": "int16",
+          "name": "DC-Leistung Skalierung",
+          "text": "Skalierungsfaktor für 40100.",
+          "link": "https://knowledge-center.solaredge.com/sites/kc/files/sunspec-implementation-technical-note.pdf",
+          "einheit": ""
+        },
+        {
+          "unit": 1,
+          "addr": 40107,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Betriebszustand",
+          "text": "1 aus, 2 Nachtmodus, 3 Start/Netzprüfung, 4 Einspeisung (MPPT), 5 abgeregelt, 6 fährt herunter, 7 Fehler, 8 Wartung.",
+          "link": "https://knowledge-center.solaredge.com/sites/kc/files/sunspec-implementation-technical-note.pdf",
+          "einheit": ""
+        },
+        {
+          "unit": 1,
+          "addr": 40206,
+          "n": 1,
+          "fc": "3",
+          "typ": "int16",
+          "name": "Zähler Leistung",
+          "text": "Gesamt-Wirkleistung am Zähler, mit 40210 skaliert. Vorzeichen hängt vom Zählereinbau ab (unsicher: plus = Einspeisung).",
+          "link": "https://knowledge-center.solaredge.com/sites/kc/files/sunspec-implementation-technical-note.pdf",
+          "einheit": "W"
+        },
+        {
+          "unit": 1,
+          "addr": 40210,
+          "n": 1,
+          "fc": "3",
+          "typ": "int16",
+          "name": "Zähler Skalierung",
+          "text": "Skalierungsfaktor für 40206.",
+          "link": "https://knowledge-center.solaredge.com/sites/kc/files/sunspec-implementation-technical-note.pdf",
+          "einheit": ""
+        },
+        {
+          "unit": 1,
+          "addr": 40226,
+          "n": 2,
+          "fc": "3",
+          "typ": "uint32",
+          "name": "Eingespeiste Energie",
+          "text": "Zählerstand der eingespeisten Energie, steigt nur, mit 40242 skaliert.",
+          "link": "https://knowledge-center.solaredge.com/sites/kc/files/sunspec-implementation-technical-note.pdf",
+          "einheit": "Wh"
+        },
+        {
+          "unit": 1,
+          "addr": 40234,
+          "n": 2,
+          "fc": "3",
+          "typ": "uint32",
+          "name": "Bezogene Energie",
+          "text": "Zählerstand der bezogenen Energie, steigt nur, mit 40242 skaliert.",
+          "link": "https://knowledge-center.solaredge.com/sites/kc/files/sunspec-implementation-technical-note.pdf",
+          "einheit": "Wh"
+        },
+        {
+          "unit": 1,
+          "addr": 40242,
+          "n": 1,
+          "fc": "3",
+          "typ": "int16",
+          "name": "Energie Skalierung",
+          "text": "Skalierungsfaktor für 40226 und 40234.",
+          "link": "https://knowledge-center.solaredge.com/sites/kc/files/sunspec-implementation-technical-note.pdf",
+          "einheit": ""
+        },
+        {
+          "unit": 1,
+          "addr": 61441,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Wirkleistungsgrenze",
+          "text": "Hauptschalter: 100 = volle Leistung, 0 = keine Einspeisung (Standby). Flüchtig, belastet den Flash nicht. Wirkt erst, wenn „Advanced Power Control“ im Wechselrichter freigegeben ist (unsicher).",
+          "link": "https://github.com/WillCodeForCats/solaredge-modbus-multi/blob/main/custom_components/solaredge_modbus_multi/components.py",
+          "einheit": "%"
+        }
+      ],
+      "docs": [
+        {
+          "titel": "SolarEdge SunSpec Technical Note",
+          "link": "https://knowledge-center.solaredge.com/sites/kc/files/sunspec-implementation-technical-note.pdf"
+        },
+        {
+          "titel": "solaredge-modbus-multi (Home Assistant)",
+          "link": "https://github.com/WillCodeForCats/solaredge-modbus-multi/wiki"
+        },
+        {
+          "titel": "Modbus erklärt",
+          "link": "https://de.wikipedia.org/wiki/Modbus"
+        }
+      ]
+    },
+    {
+      "name": "Akku-A",
+      "host": "192.168.1.11",
+      "port": 502,
+      "listen": 1502,
+      "title": "Speicher A (Master)",
+      "write_priority": "keiner",
+      "cache_ttl": 2.0,
+      "writable": false,
+      "registers": [
+        {
+          "unit": 64,
+          "addr": 45,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Status / Ein-Aus",
+          "text": "Betriebszustand. Lesen: 3 = ein, 1 = aus. Schreiben: 2 = ein, 1 = aus (nur Community-Beleg, unsicher).",
+          "link": "https://community.home-assistant.io/t/integration-of-a-sax-battery-over-modbus-tcp-and-automation-for-solar-charging/836369",
+          "einheit": ""
+        },
+        {
+          "unit": 64,
+          "addr": 46,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Ladezustand",
+          "text": "Ladezustand des Speichers.",
+          "link": "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/sax.yaml",
+          "einheit": "%"
+        },
+        {
+          "unit": 64,
+          "addr": 47,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Batterieleistung",
+          "text": "Lade- oder Entladeleistung, Rohwert minus 16384 ergibt W.",
+          "link": "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/sax.yaml",
+          "einheit": ""
+        },
+        {
+          "unit": 64,
+          "addr": 48,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Smartmeter-Leistung",
+          "text": "Leistung am SAX-Zähler, Rohwert minus 16384 ergibt W.",
+          "link": "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/sax.yaml",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40000,
+          "n": 2,
+          "fc": "3",
+          "typ": "uint32",
+          "name": "SunSpec-Kennung",
+          "text": "Markierung „SunS“ (0x53756E53): ab hier folgen SunSpec-Modelle.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_1.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40013,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Seriennummer (Teil)",
+          "text": "Teil der Seriennummer. Lage weicht vom SunSpec-Standard ab (unsicher).",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_1.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40029,
+          "n": 1,
+          "fc": "3",
+          "typ": "int16",
+          "name": "Leistung",
+          "text": "AC-Wirkleistung des Speichers, negativ = Laden (wie Model 103 „W“, unsicher).",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_103.json",
+          "einheit": "W"
+        },
+        {
+          "unit": 100,
+          "addr": 40043,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Zustand",
+          "text": "Betriebszustand, im Normalbetrieb 4 (wie Model 103 „St“, unsicher).",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_103.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40049,
+          "n": 1,
+          "fc": "3/16",
+          "typ": "int16",
+          "name": "Leistungsvorgabe",
+          "text": "Lade- oder Entladevorgabe, Bezug 13800 W, Rohwert = W / 13800 × 10000. Negativ = Laden. Nur mit 40051 = 1 wirksam.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_123.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40050,
+          "n": 1,
+          "fc": "3/16",
+          "typ": "uint16",
+          "name": "Timeout",
+          "text": "Nach so vielen Sekunden ohne neuen Sollwert gilt wieder der Normalbetrieb.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_123.json",
+          "einheit": "s"
+        },
+        {
+          "unit": 100,
+          "addr": 40051,
+          "n": 1,
+          "fc": "3/16",
+          "typ": "uint16",
+          "name": "Fernsteuerung",
+          "text": "1 = externer Sollwert gilt, 0 = Eigenregelung über den Smartmeter.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_123.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40052,
+          "n": 1,
+          "fc": "3",
+          "typ": "int16",
+          "name": "Skalierung",
+          "text": "Skalierungsfaktor der Leistungsvorgabe, fest −2.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_123.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40053,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Bezugsleistung",
+          "text": "Referenzleistung für die Leistungsvorgabe, fest 13800.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_124.json",
+          "einheit": "W"
+        },
+        {
+          "unit": 100,
+          "addr": 40072,
+          "n": 1,
+          "fc": "3",
+          "typ": "int16",
+          "name": "Smartmeter",
+          "text": "Leistung am Netzanschlusspunkt, positiv = Netzbezug. Nur Speicher A misst.",
+          "link": "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/sax.yaml",
+          "einheit": "W"
+        },
+        {
+          "unit": 100,
+          "addr": 40102,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Ladezustand",
+          "text": "Ladezustand in Prozent, 9 % ist die Notstromreserve.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_802.json",
+          "einheit": "%"
+        }
+      ],
+      "docs": [
+        {
+          "titel": "evcc: SAX Power Home Plus",
+          "link": "https://docs.evcc.io/de/meters/sax-sax-power-home-plus"
+        },
+        {
+          "titel": "SAX über Modbus TCP (HA-Community)",
+          "link": "https://community.home-assistant.io/t/integration-of-a-sax-battery-over-modbus-tcp-and-automation-for-solar-charging/836369"
+        },
+        {
+          "titel": "sax_battery_ha",
+          "link": "https://github.com/matfroh/sax_battery_ha"
+        },
+        {
+          "titel": "SunSpec-Modelle",
+          "link": "https://github.com/sunspec/models"
+        },
+        {
+          "titel": "Modbus erklärt",
+          "link": "https://de.wikipedia.org/wiki/Modbus"
+        }
+      ]
+    },
+    {
+      "name": "Akku-B",
+      "host": "192.168.1.12",
+      "port": 502,
+      "listen": 1503,
+      "title": "Speicher B",
+      "write_priority": "keiner",
+      "writable": false,
+      "registers": [
+        {
+          "unit": 64,
+          "addr": 45,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Status / Ein-Aus",
+          "text": "Betriebszustand. Lesen: 3 = ein, 1 = aus. Schreiben: 2 = ein, 1 = aus (nur Community-Beleg, unsicher).",
+          "link": "https://community.home-assistant.io/t/integration-of-a-sax-battery-over-modbus-tcp-and-automation-for-solar-charging/836369",
+          "einheit": ""
+        },
+        {
+          "unit": 64,
+          "addr": 46,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Ladezustand",
+          "text": "Ladezustand des Speichers.",
+          "link": "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/sax.yaml",
+          "einheit": "%"
+        },
+        {
+          "unit": 64,
+          "addr": 47,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Batterieleistung",
+          "text": "Lade- oder Entladeleistung, Rohwert minus 16384 ergibt W.",
+          "link": "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/sax.yaml",
+          "einheit": ""
+        },
+        {
+          "unit": 64,
+          "addr": 48,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Smartmeter-Leistung",
+          "text": "Leistung am SAX-Zähler, Rohwert minus 16384 ergibt W.",
+          "link": "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/sax.yaml",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40000,
+          "n": 2,
+          "fc": "3",
+          "typ": "uint32",
+          "name": "SunSpec-Kennung",
+          "text": "Markierung „SunS“ (0x53756E53): ab hier folgen SunSpec-Modelle.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_1.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40013,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Seriennummer (Teil)",
+          "text": "Teil der Seriennummer. Lage weicht vom SunSpec-Standard ab (unsicher).",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_1.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40029,
+          "n": 1,
+          "fc": "3",
+          "typ": "int16",
+          "name": "Leistung",
+          "text": "AC-Wirkleistung des Speichers, negativ = Laden (wie Model 103 „W“, unsicher).",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_103.json",
+          "einheit": "W"
+        },
+        {
+          "unit": 100,
+          "addr": 40043,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Zustand",
+          "text": "Betriebszustand, im Normalbetrieb 4 (wie Model 103 „St“, unsicher).",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_103.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40049,
+          "n": 1,
+          "fc": "3/16",
+          "typ": "int16",
+          "name": "Leistungsvorgabe",
+          "text": "Lade- oder Entladevorgabe, Bezug 13800 W, Rohwert = W / 13800 × 10000. Negativ = Laden. Nur mit 40051 = 1 wirksam.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_123.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40050,
+          "n": 1,
+          "fc": "3/16",
+          "typ": "uint16",
+          "name": "Timeout",
+          "text": "Nach so vielen Sekunden ohne neuen Sollwert gilt wieder der Normalbetrieb.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_123.json",
+          "einheit": "s"
+        },
+        {
+          "unit": 100,
+          "addr": 40051,
+          "n": 1,
+          "fc": "3/16",
+          "typ": "uint16",
+          "name": "Fernsteuerung",
+          "text": "1 = externer Sollwert gilt, 0 = Eigenregelung über den Smartmeter.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_123.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40052,
+          "n": 1,
+          "fc": "3",
+          "typ": "int16",
+          "name": "Skalierung",
+          "text": "Skalierungsfaktor der Leistungsvorgabe, fest −2.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_123.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40053,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Bezugsleistung",
+          "text": "Referenzleistung für die Leistungsvorgabe, fest 13800.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_124.json",
+          "einheit": "W"
+        },
+        {
+          "unit": 100,
+          "addr": 40072,
+          "n": 1,
+          "fc": "3",
+          "typ": "int16",
+          "name": "Smartmeter",
+          "text": "Leistung am Netzanschlusspunkt, positiv = Netzbezug. Nur Speicher A misst.",
+          "link": "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/sax.yaml",
+          "einheit": "W"
+        },
+        {
+          "unit": 100,
+          "addr": 40102,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Ladezustand",
+          "text": "Ladezustand in Prozent, 9 % ist die Notstromreserve.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_802.json",
+          "einheit": "%"
+        }
+      ],
+      "docs": [
+        {
+          "titel": "evcc: SAX Power Home Plus",
+          "link": "https://docs.evcc.io/de/meters/sax-sax-power-home-plus"
+        },
+        {
+          "titel": "SAX über Modbus TCP (HA-Community)",
+          "link": "https://community.home-assistant.io/t/integration-of-a-sax-battery-over-modbus-tcp-and-automation-for-solar-charging/836369"
+        },
+        {
+          "titel": "sax_battery_ha",
+          "link": "https://github.com/matfroh/sax_battery_ha"
+        },
+        {
+          "titel": "SunSpec-Modelle",
+          "link": "https://github.com/sunspec/models"
+        },
+        {
+          "titel": "Modbus erklärt",
+          "link": "https://de.wikipedia.org/wiki/Modbus"
+        }
+      ]
+    },
+    {
+      "name": "Akku-C",
+      "host": "192.168.1.13",
+      "port": 502,
+      "listen": 1504,
+      "title": "Speicher C",
+      "write_priority": "keiner",
+      "writable": false,
+      "registers": [
+        {
+          "unit": 64,
+          "addr": 45,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Status / Ein-Aus",
+          "text": "Betriebszustand. Lesen: 3 = ein, 1 = aus. Schreiben: 2 = ein, 1 = aus (nur Community-Beleg, unsicher).",
+          "link": "https://community.home-assistant.io/t/integration-of-a-sax-battery-over-modbus-tcp-and-automation-for-solar-charging/836369",
+          "einheit": ""
+        },
+        {
+          "unit": 64,
+          "addr": 46,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Ladezustand",
+          "text": "Ladezustand des Speichers.",
+          "link": "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/sax.yaml",
+          "einheit": "%"
+        },
+        {
+          "unit": 64,
+          "addr": 47,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Batterieleistung",
+          "text": "Lade- oder Entladeleistung, Rohwert minus 16384 ergibt W.",
+          "link": "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/sax.yaml",
+          "einheit": ""
+        },
+        {
+          "unit": 64,
+          "addr": 48,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Smartmeter-Leistung",
+          "text": "Leistung am SAX-Zähler, Rohwert minus 16384 ergibt W.",
+          "link": "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/sax.yaml",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40000,
+          "n": 2,
+          "fc": "3",
+          "typ": "uint32",
+          "name": "SunSpec-Kennung",
+          "text": "Markierung „SunS“ (0x53756E53): ab hier folgen SunSpec-Modelle.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_1.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40013,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Seriennummer (Teil)",
+          "text": "Teil der Seriennummer. Lage weicht vom SunSpec-Standard ab (unsicher).",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_1.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40029,
+          "n": 1,
+          "fc": "3",
+          "typ": "int16",
+          "name": "Leistung",
+          "text": "AC-Wirkleistung des Speichers, negativ = Laden (wie Model 103 „W“, unsicher).",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_103.json",
+          "einheit": "W"
+        },
+        {
+          "unit": 100,
+          "addr": 40043,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Zustand",
+          "text": "Betriebszustand, im Normalbetrieb 4 (wie Model 103 „St“, unsicher).",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_103.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40049,
+          "n": 1,
+          "fc": "3/16",
+          "typ": "int16",
+          "name": "Leistungsvorgabe",
+          "text": "Lade- oder Entladevorgabe, Bezug 13800 W, Rohwert = W / 13800 × 10000. Negativ = Laden. Nur mit 40051 = 1 wirksam.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_123.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40050,
+          "n": 1,
+          "fc": "3/16",
+          "typ": "uint16",
+          "name": "Timeout",
+          "text": "Nach so vielen Sekunden ohne neuen Sollwert gilt wieder der Normalbetrieb.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_123.json",
+          "einheit": "s"
+        },
+        {
+          "unit": 100,
+          "addr": 40051,
+          "n": 1,
+          "fc": "3/16",
+          "typ": "uint16",
+          "name": "Fernsteuerung",
+          "text": "1 = externer Sollwert gilt, 0 = Eigenregelung über den Smartmeter.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_123.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40052,
+          "n": 1,
+          "fc": "3",
+          "typ": "int16",
+          "name": "Skalierung",
+          "text": "Skalierungsfaktor der Leistungsvorgabe, fest −2.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_123.json",
+          "einheit": ""
+        },
+        {
+          "unit": 100,
+          "addr": 40053,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Bezugsleistung",
+          "text": "Referenzleistung für die Leistungsvorgabe, fest 13800.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_124.json",
+          "einheit": "W"
+        },
+        {
+          "unit": 100,
+          "addr": 40072,
+          "n": 1,
+          "fc": "3",
+          "typ": "int16",
+          "name": "Smartmeter",
+          "text": "Leistung am Netzanschlusspunkt, positiv = Netzbezug. Nur Speicher A misst.",
+          "link": "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/sax.yaml",
+          "einheit": "W"
+        },
+        {
+          "unit": 100,
+          "addr": 40102,
+          "n": 1,
+          "fc": "3",
+          "typ": "uint16",
+          "name": "Ladezustand",
+          "text": "Ladezustand in Prozent, 9 % ist die Notstromreserve.",
+          "link": "https://github.com/sunspec/models/blob/master/json/model_802.json",
+          "einheit": "%"
+        }
+      ],
+      "docs": [
+        {
+          "titel": "evcc: SAX Power Home Plus",
+          "link": "https://docs.evcc.io/de/meters/sax-sax-power-home-plus"
+        },
+        {
+          "titel": "SAX über Modbus TCP (HA-Community)",
+          "link": "https://community.home-assistant.io/t/integration-of-a-sax-battery-over-modbus-tcp-and-automation-for-solar-charging/836369"
+        },
+        {
+          "titel": "sax_battery_ha",
+          "link": "https://github.com/matfroh/sax_battery_ha"
+        },
+        {
+          "titel": "SunSpec-Modelle",
+          "link": "https://github.com/sunspec/models"
+        },
+        {
+          "titel": "Modbus erklärt",
+          "link": "https://de.wikipedia.org/wiki/Modbus"
+        }
+      ]
+    }
+  ],
+  "nur_lesen": false,
+  "netzladung": {
+    "master": "Akku-A",
+    "speicher": [
+      "Akku-A",
+      "Akku-B",
+      "Akku-C"
+    ]
+  }
+}
