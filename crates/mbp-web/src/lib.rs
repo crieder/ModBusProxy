@@ -107,6 +107,9 @@ pub async fn route(app: &App, method: &str, target: &str, body: &[u8], peer: &st
             Response::json(if ok { 200 } else { 503 }, &json!({"ok": ok}))
         }
         ("GET", "/ui/app.css") if with_ui => Response::text(200, "text/css; charset=utf-8", ui::css(app)),
+        ("GET", "/favicon.ico") if with_ui => {
+            Response { code: 200, ctype: "image/x-icon", body: include_bytes!("../ui/favicon.ico").to_vec() }
+        }
         ("GET", "/ui/app.js") if with_ui => Response::text(200, "text/javascript; charset=utf-8", ui::js(app)),
         ("GET", p) if with_ui && !p.starts_with("/api/") => {
             let devs: Vec<(String, &str)> =

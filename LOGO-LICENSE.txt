@@ -5,8 +5,10 @@ MBP
 ---
 The MBP and ModBusProxy names and the MBP logo, as contained in
 - apps/mbp-desktop/src-tauri/icons/ (application and tray icons),
-- apps/mbp-desktop/src-tauri/windows/nsis/ (installer images) and
+- apps/mbp-desktop/src-tauri/windows/nsis/ (installer images),
 - crates/mbp-web/ui/index.html (brand mark in the page header),
+- crates/mbp-web/ui/favicon.ico (browser icon) and
+- docs/logo/ (logo in the README),
 and all icons and images derived from them, (C) Software.Solutions.ForYou.at.
 
 They are not licensed under the PolyForm Shield License 1.0.0 that covers the MBP source code.
@@ -15,8 +17,10 @@ That license does not grant any right in trademarks, names or logos ("No Other R
 ModBusProxy Client (MBPC)
 -------------------------
 The ModBusProxy Client, ModBusProxy-Client and MBPC names and the ModBusProxy Client logo, as contained in
-- apps/mbpc/ui/icon.svg and
+- apps/mbpc/ui/icon.svg,
 - apps/mbpc/src-tauri/icons/ (including the Android launcher icons),
+- apps/mbpc/src-tauri/windows/nsis/ (installer images) and
+- apps/mbpc/docs/logo/ (logo in the README),
 and all icons and images derived from them, (C) Software.Solutions.ForYou.at.
 
 They are not licensed under the GNU General Public License, version 3 (GPL-3.0), that covers

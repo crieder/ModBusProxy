@@ -27,12 +27,12 @@ third-party components.
 Name and logo
 -------------
 The MBP and ModBusProxy names and the MBP logo (apps/mbp-desktop/src-tauri/icons/, the
-installer images in apps/mbp-desktop/src-tauri/windows/nsis/ and the brand mark in
-crates/mbp-web/ui/index.html) (C) Software.Solutions.ForYou.at. They are not licensed under
+installer images in apps/mbp-desktop/src-tauri/windows/nsis/, the brand mark in
+crates/mbp-web/ui/index.html, crates/mbp-web/ui/favicon.ico and docs/logo/) (C) Software.Solutions.ForYou.at. They are not licensed under
 the PolyForm Shield License 1.0.0.
 
-The ModBusProxy Client, ModBusProxy-Client and MBPC names and the ModBusProxy Client logo (apps/mbpc/ui/icon.svg and the icons
-derived from it in apps/mbpc/src-tauri/icons/) (C) Software.Solutions.ForYou.at. They are not
+The ModBusProxy Client, ModBusProxy-Client and MBPC names and the ModBusProxy Client logo (apps/mbpc/ui/icon.svg, the icons
+derived from it in apps/mbpc/src-tauri/icons/ and the installer images in apps/mbpc/src-tauri/windows/nsis/, the README logo in apps/mbpc/docs/logo/) (C) Software.Solutions.ForYou.at. They are not
 licensed under the GPL-3.0.
 
 You may distribute the names and logos with unmodified versions of MBP and ModBusProxy Client. Modified

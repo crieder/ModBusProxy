@@ -1,5 +1,7 @@
 # ModBusProxy Client (MBPC)
 
+<img src="docs/logo/modbusproxy-client-128.png" alt="ModBusProxy-Client-Logo" width="96" height="96">
+
 SPDX-License-Identifier: GPL-3.0-only (Text in `LICENSE`)
 
 Reine Fernsteuerung für einen laufenden MBP, Tauri 2, Ziel zuerst Android, iOS später. Kein eigener Proxy, keine
@@ -29,9 +31,9 @@ App-Befehle aufrufen (Capability nur für den lokalen Ursprung).
 
 - `ui/` Startbildschirm (Vanilla HTML/CSS/JS, kein npm), `ui/icon.svg` = freigegebenes Icon, unverändert.
 - `src-tauri/` Rust-Teil: Befehle `produkt`, `pruefen` in `src/lib.rs`.
-- `icons.py` erzeugt `src-tauri/icons/` aus `mbp-icon-1024.png` und die Ebenen des adaptiven Android-Icons
-  (Vordergrund, Hintergrund, Monochrom) je Dichte aus den Dateien `ic_launcher_*-432.png` im Ordner der Umgebungsvariable `MBPC_ICON_DIR`
-  (`mbp-icon-1024.png` aus `MBP_ICON_DIR`);
+- `icons.py` übernimmt die Desktop-Icons unverändert und erzeugt die Ebenen des adaptiven Android-Icons
+  (Vordergrund, Hintergrund, Monochrom) je Dichte, alles aus dem Logo-Ordner `modbusproxy-client` in der Umgebungsvariable
+  `MBPC_ICON_DIR` (`png/`, `modbusproxy-client.ico`, `android/ic_launcher_*-432.png`);
   `android/res/mipmap-anydpi-v26/` verweist darauf.
 - `android/android-init.ps1` legt `src-tauri/gen/android` an (`cargo tauri android init`) und passt es an:
   Farben, Klartext-HTTP (network security config + `usesCleartextTraffic` auch im Release), System-Leisten, Icons,

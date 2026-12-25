@@ -8,6 +8,8 @@
 ; Willkommen und Deinstallation mit eigenen Texten
 !define MUI_WELCOMEPAGE_TEXT "$(mbpWelcome)"
 !define MUI_UNCONFIRMPAGE_TEXT_TOP "$(mbpUninstallTop)"
+; Zielverzeichnis: eigener Text statt des NSIS-Standards (Sie-Form)
+!define MUI_DIRECTORYPAGE_TEXT_TOP "$(mbpDirTop)"
 
 ; Firewall: eingehende Freigabe für das Programm (nicht für einzelne Ports), Profile privat und Domäne
 !macro MBP_FIREWALL_DELETE
@@ -30,11 +32,12 @@
   !undef MUI_FINISHPAGE_SHOWREADME_FUNCTION
   !define MUI_FINISHPAGE_SHOWREADME_TEXT "$(mbpAutostart)"
   !define MUI_FINISHPAGE_SHOWREADME_FUNCTION MbpAutostart
+  ; Die Funktion steht im Makro: es wird nach den Defines von Tauri eingefügt, erst dann sind
+  ; PRODUCTNAME und MAINBINARYNAME bekannt (direkt in dieser Datei blieben sie wörtlich stehen).
+  Function MbpAutostart
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}" '"$INSTDIR\${MAINBINARYNAME}.exe" --tray'
+  FunctionEnd
 !macroend
-
-Function MbpAutostart
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}" '"$INSTDIR\${MAINBINARYNAME}.exe" --tray'
-FunctionEnd
 
 ; vor dem Entfernen der Dateien: Firewall-Regel löschen – nicht bei einem Update (dort legt POSTINSTALL sie neu an)
 !macro NSIS_HOOK_PREUNINSTALL

@@ -1,4 +1,4 @@
-﻿; Tauri-Standardtexte in Du-Form, MBP-Texte
+; Tauri-Standardtexte in Du-Form, MBP-Texte
 LangString addOrReinstall ${LANG_GERMAN} "Komponenten hinzufügen oder neu installieren"
 LangString alreadyInstalled ${LANG_GERMAN} "Bereits installiert"
 LangString alreadyInstalledLong ${LANG_GERMAN} "${PRODUCTNAME} ${VERSION} ist bereits installiert. Wähle aus, was geschehen soll, und klicke auf Weiter."
@@ -31,4 +31,11 @@ LangString mbpWelcome ${LANG_GERMAN} "Willkommen bei ${PRODUCTNAME}. Der Proxy v
 LangString mbpFinish ${LANG_GERMAN} "${PRODUCTNAME} ist installiert."
 LangString mbpRunNow ${LANG_GERMAN} "${PRODUCTNAME} jetzt starten"
 LangString mbpAutostart ${LANG_GERMAN} "Mit Windows starten"
-LangString mbpUninstallTop ${LANG_GERMAN} "Deine Einstellungen bleiben erhalten."
+LangString mbpUninstallTop ${LANG_GERMAN} "Deine Einstellungen bleiben erhalten, außer Du setzt unten das Häkchen."
+; Seiten aus den NSIS-Standardtexten (MUI), sonst in Sie-Form; spätere Festlegung gilt
+LangString MUI_TEXT_DIRECTORY_SUBTITLE ${LANG_GERMAN} "Wähle das Verzeichnis aus, in das $(^NameDA) installiert werden soll."
+LangString MUI_TEXT_INSTALLING_SUBTITLE ${LANG_GERMAN} "Bitte warte, während $(^NameDA) installiert wird."
+LangString MUI_TEXT_FINISH_INFO_REBOOT ${LANG_GERMAN} "Dein Computer muss neu gestartet werden, damit die Installation von $(^NameDA) abgeschlossen werden kann. Möchtest Du jetzt neu starten?"
+LangString MUI_UNTEXT_CONFIRM_SUBTITLE ${LANG_GERMAN} "$(^NameDA) wird von Deinem Computer entfernt."
+LangString MUI_UNTEXT_UNINSTALLING_SUBTITLE ${LANG_GERMAN} "Bitte warte, während $(^NameDA) entfernt wird."
+LangString mbpDirTop ${LANG_GERMAN} "${PRODUCTNAME} wird in das unten angegebene Verzeichnis installiert. Für ein anderes Verzeichnis klicke auf Durchsuchen und wähle es aus. Klicke auf Weiter, um fortzufahren."

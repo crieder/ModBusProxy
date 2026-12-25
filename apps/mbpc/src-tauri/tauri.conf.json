@@ -28,6 +28,19 @@
     },
     "iOS": {
       "minimumSystemVersion": "15.0"
+    },
+    "windows": {
+      "nsis": {
+        "languages": ["German", "English"],
+        "displayLanguageSelector": false,
+        "installerHooks": "windows/hooks.nsh",
+        "customLanguageFiles": {
+          "German": "windows/nsis/German.nsh",
+          "English": "windows/nsis/English.nsh"
+        },
+        "headerImage": "windows/nsis/mbpc-nsis-header-150x57.bmp",
+        "sidebarImage": "windows/nsis/mbpc-nsis-sidebar-164x314.bmp"
+      }
     }
   }
 }

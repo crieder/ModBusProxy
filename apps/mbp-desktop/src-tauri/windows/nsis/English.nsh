@@ -1,4 +1,4 @@
-﻿LangString addOrReinstall ${LANG_ENGLISH} "Add/Reinstall components"
+LangString addOrReinstall ${LANG_ENGLISH} "Add/Reinstall components"
 LangString alreadyInstalled ${LANG_ENGLISH} "Already Installed"
 LangString alreadyInstalledLong ${LANG_ENGLISH} "${PRODUCTNAME} ${VERSION} is already installed. Select the operation you want to perform and click Next to continue."
 LangString appRunning ${LANG_ENGLISH} "{{product_name}} is running! Please close it first then try again."
@@ -31,4 +31,5 @@ LangString mbpWelcome ${LANG_ENGLISH} "Welcome to ${PRODUCTNAME}. The proxy conn
 LangString mbpFinish ${LANG_ENGLISH} "${PRODUCTNAME} has been installed."
 LangString mbpRunNow ${LANG_ENGLISH} "Start ${PRODUCTNAME} now"
 LangString mbpAutostart ${LANG_ENGLISH} "Start with Windows"
-LangString mbpUninstallTop ${LANG_ENGLISH} "Your settings will be kept."
+LangString mbpUninstallTop ${LANG_ENGLISH} "Your settings will be kept unless you tick the box below."
+LangString mbpDirTop ${LANG_ENGLISH} "${PRODUCTNAME} will be installed in the folder below. To install it somewhere else, click Browse and select another folder. Click Next to continue."

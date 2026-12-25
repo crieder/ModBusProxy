@@ -1,5 +1,7 @@
 # MBP – ModBusProxy
 
+<img src="docs/logo/modbusproxy-128.png" alt="ModBusProxy-Logo" width="96" height="96">
+
 [Deutsch](#deutsch) · [English](#english)
 
 ## Deutsch
