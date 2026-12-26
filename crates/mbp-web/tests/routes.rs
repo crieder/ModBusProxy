@@ -159,3 +159,116 @@ async fn add_on_hooks_in() {
     let css = String::from_utf8_lossy(&mbp_web::route(&a, "GET", "/ui/app.css", b"", "1.2.3.4", true).await.body).into_owned();
     assert!(css.ends_with("/*probe-css*/"));
 }
+
+/// Module data belong to every edition: status, search, file import and actions without Freischaltung.
+#[tokio::test]
+async fn module_data_in_every_edition() {
+    let a = app("md");
+    let s = body(&mbp_web::route(&a, "GET", "/api/status", b"", "1.2.3.4", false).await);
+    assert_eq!(s["moduldaten"]["zustand"], "leer");
+    assert_eq!(mbp_web::route(&a, "GET", "/api/moduldaten/suche?q=acme", b"", "1.2.3.4", false).await.code, 200);
+    assert_eq!(mbp_web::route(&a, "POST", "/api/moduldaten", br#"{"aktion":"x"}"#, "127.0.0.1", false).await.code, 400);
+    assert_eq!(mbp_web::route(&a, "POST", "/api/moduldaten", br#"{"aktion":"gesehen"}"#, "127.0.0.1", false).await.code, 200);
+    assert_eq!(mbp_web::route(&a, "POST", "/api/moduldaten/datei", b"kein csv", "1.2.3.4", false).await.code, 403);
+    let csv = b"Manufacturer,Model Number,Nameplate Pmax\nAcme Solar,AS-410M,410\n";
+    let r = mbp_web::route(&a, "POST", "/api/moduldaten/datei", csv, "127.0.0.1", false).await;
+    assert_eq!((r.code, body(&r)["aktiv"]["anzahl"].clone()), (200, json!(1)));
+    let hits = body(&mbp_web::route(&a, "GET", "/api/moduldaten/suche?q=acme%20410", b"", "1.2.3.4", false).await);
+    assert!(hits.to_string().contains("AS-410M"), "{hits}");
+    let js = String::from_utf8_lossy(&mbp_web::route(&a, "GET", "/ui/app.js", b"", "1.2.3.4", true).await.body).into_owned();
+    assert!(js.contains("function mdCard()"));
+}
+
+fn kopf(host: &str, origin: Option<&str>, site: Option<&str>) -> mbp_web::Kopf {
+    let s = |v: Option<&str>| v.map(str::to_string);
+    mbp_web::Kopf { host: Some(host.into()), origin: s(origin), fetch_site: s(site) }
+}
+
+#[test]
+fn post_from_foreign_web_pages_is_refused_before_the_body() {
+    let tmp = std::env::temp_dir().join(format!("mbp-web-herkunft-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let v = json!({"data_dir": tmp, "admin_nets": ["10.0.1.0/24"], "allowed_hosts": ["mbp.example.org"], "devices": []});
+    let mut cfg = mbp_core::config::Config::from_json(&v.to_string()).unwrap();
+    cfg.statistik.basis = None;
+    let a = mbp_core::App::new(cfg).unwrap();
+    let ok = |k: mbp_web::Kopf| mbp_web::vorpruefung(&a, "POST", "10.0.1.1", &k).is_none();
+    let h = "10.0.1.5:2500";
+    // Loxone, ioBroker, scripts: no Origin, no Sec-Fetch-Site, under any name
+    assert!(ok(kopf(h, None, None)));
+    assert!(ok(kopf("evil.example:2500", None, None)));
+    // own control page, ModBusProxy Client and desktop app load the page from MBP itself
+    assert!(ok(kopf(h, Some("http://10.0.1.5:2500"), Some("same-origin"))));
+    assert!(ok(kopf(h, None, Some("none"))));
+    for n in ["mbp:2500", "mbp.local:2500", "nas.lan", "mbp.internal", "mbp.home.arpa", "[fd00::5]:2500"] {
+        assert!(ok(kopf(n, Some(&format!("http://{n}")), Some("same-origin"))), "{n}");
+    }
+    // older browser without Sec-Fetch-Site: Origin must match the own address
+    assert!(ok(kopf(h, Some("http://10.0.1.5:2500"), None)));
+    // behind a reverse proxy: listed public name, Host either that name or the upstream
+    assert!(ok(kopf("mbp.example.org", Some("https://mbp.example.org"), Some("same-origin"))));
+    assert!(ok(kopf("127.0.0.1:2500", Some("https://mbp.example.org"), None)));
+    assert!(ok(kopf("127.0.0.1:2500", Some("https://mbp.example.org"), Some("same-origin"))));
+    for k in [
+        // foreign web page in the browser of a LAN user
+        kopf(h, Some("https://evil.example"), Some("cross-site")),
+        kopf(h, Some("http://10.0.1.5:8080"), Some("same-site")),
+        kopf(h, Some("https://evil.example"), None),
+        kopf(h, Some("null"), None),
+    ] {
+        let r = mbp_web::vorpruefung(&a, "POST", "10.0.1.1", &k).expect("abgelehnt");
+        assert_eq!((r.code, body(&r)["error"].clone()), (403, json!("Anfrage einer fremden Webseite abgelehnt")));
+    }
+    // names below fritz.box (owned by the router maker) count as local, the domain itself does not
+    assert!(ok(kopf("nas.fritz.box:2500", Some("http://nas.fritz.box:2500"), Some("same-origin"))));
+    // foreign name pointed at MBP (DNS rebinding): Origin and Host match, still refused, with the name and what to do
+    for n in ["evil.example:2500", "fritz.box", "boese-fritz.box", "nas.fritz.box.example.com", "x<b>y</b>.example"] {
+        for site in [Some("same-origin"), None] {
+            let r = mbp_web::vorpruefung(&a, "POST", "10.0.1.1", &kopf(n, Some(&format!("http://{n}")), site)).expect(n);
+            let e = body(&r)["error"].as_str().unwrap().to_string();
+            assert_eq!(r.code, 403, "{n}");
+            assert!(e.starts_with("Der Name ") && e.ends_with("ist hier nicht eingetragen. Öffne ModBusProxy über die IP-Adresse oder trage den Namen in allowed_hosts ein."), "{e}");
+            assert!(!e.contains('<') && !e.contains('>'), "{e}");
+        }
+    }
+    let r = mbp_web::vorpruefung(&a, "POST", "10.0.1.1", &kopf("boese-fritz.box", Some("http://boese-fritz.box"), None)).unwrap();
+    assert!(body(&r)["error"].as_str().unwrap().contains("Der Name boese-fritz.box ist"));
+    // GET switches nothing and stays readable for every page
+    assert!(mbp_web::vorpruefung(&a, "GET", "10.0.1.1", &kopf(h, Some("https://evil.example"), Some("cross-site"))).is_none());
+    // outside the admin networks: 403 at once, whatever the size
+    let r = mbp_web::vorpruefung(&a, "POST", "203.0.113.5", &kopf(h, None, None)).unwrap();
+    assert_eq!(r.code, 403);
+}
+
+#[tokio::test]
+async fn foreign_origin_gets_403_over_the_socket_and_large_bodies_are_not_waited_for() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let a = app("herkunft-netz");
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = l.local_addr().unwrap().to_string();
+    drop(l);
+    mbp_web::serve(a, addr.clone(), false).await.unwrap();
+    let send = |req: String| {
+        let addr = addr.clone();
+        async move {
+            let mut s = tokio::net::TcpStream::connect(&addr).await.unwrap();
+            s.write_all(req.as_bytes()).await.unwrap();
+            let mut out = String::new();
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(3), s.read_to_string(&mut out)).await;
+            out
+        }
+    };
+    // announces 64 MB but sends nothing: the answer must come at once, without reading
+    let r = send(format!("POST /api/moduldaten/datei HTTP/1.1\r\nHost: {addr}\r\nOrigin: https://evil.example\r\nContent-Length: 67108864\r\n\r\n")).await;
+    assert!(r.starts_with("HTTP/1.1 403"), "{r}");
+    let b = r#"{"geraet":"A"}"#;
+    let r = send(format!("POST /api/cache HTTP/1.1\r\nHost: {addr}\r\nContent-Length: {}\r\n\r\n{b}", b.len())).await;
+    assert!(!r.starts_with("HTTP/1.1 403"), "{r}");
+    // every other method: the body is never read, whatever size is announced and from whom
+    for m in ["GET", "PUT", "DELETE"] {
+        let t0 = std::time::Instant::now();
+        let r = send(format!("{m} /api/moduldaten/datei HTTP/1.1\r\nHost: {addr}\r\nContent-Length: 67108864\r\n\r\n")).await;
+        assert!(r.starts_with("HTTP/1.1 "), "{m}: {r}");
+        assert!(t0.elapsed() < std::time::Duration::from_secs(2), "{m} hat auf den Inhalt gewartet");
+    }
+}

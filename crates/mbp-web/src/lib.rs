@@ -1,6 +1,6 @@
 //! Minimal HTTP/1.1 server for status, export and control actions.
 //! Same paths as version 1.x; `/api/v1/...` is accepted as alias of `/api/...`.
-//! POST is only allowed from the admin networks.
+//! POST is only allowed from the admin networks and not from pages of other sites.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -13,10 +13,109 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::time::timeout;
 
 const MAX_BODY: usize = 65536;
+/// Module list import (xlsx/xls/csv, raw body); may take a while over WLAN.
+const MD_DATEI: &str = "/api/moduldaten/datei";
+const MD_MAX: usize = 64 << 20;
 
-/// Largest body and time to receive it (an add-on may allow large, slow uploads).
+/// Request headers that decide whether a POST is accepted before its body is read.
+#[derive(Default)]
+pub struct Kopf {
+    pub host: Option<String>,
+    pub origin: Option<String>,
+    pub fetch_site: Option<String>,
+}
+
+impl Kopf {
+    fn setzen(&mut self, k: &str, v: &str) {
+        let v = Some(v.trim().to_string());
+        match k.to_ascii_lowercase().as_str() {
+            "host" => self.host = v,
+            "origin" => self.origin = v,
+            "sec-fetch-site" => self.fetch_site = v,
+            _ => {}
+        }
+    }
+
+    /// A browser sent the request from a page of another site (cross-site request forgery) or under a
+    /// foreign host name pointed at MBP (DNS rebinding). Loxone, ioBroker and scripts send neither
+    /// Origin nor Sec-Fetch-Site and stay allowed under any name.
+    ///
+    /// Why a browser request is refused: `Some(None)` foreign web page, `Some(Some(name))` the page
+    /// was opened under a name that is neither local nor listed in `allowed_hosts`.
+    fn ablehnung(&self, erlaubt: &[String]) -> Option<Option<String>> {
+        if self.origin.is_none() && self.fetch_site.is_none() {
+            return None;
+        }
+        let gelistet = |n: &str| erlaubt.iter().any(|a| a.eq_ignore_ascii_case(n));
+        let Some(host) = self.host.as_deref() else { return Some(None) };
+        let name = host_name(host);
+        if !(lokaler_name(name) || gelistet(name)) {
+            return Some(Some(name.to_string()));
+        }
+        let fremd = if let Some(s) = &self.fetch_site {
+            !(s.eq_ignore_ascii_case("same-origin") || s.eq_ignore_ascii_case("none"))
+        } else {
+            self.origin_fremd(host, &gelistet)
+        };
+        fremd.then_some(None)
+    }
+
+    fn origin_fremd(&self, host: &str, gelistet: &dyn Fn(&str) -> bool) -> bool {
+        // older browser: the Origin must be MBP itself or a listed name (a reverse proxy may replace the Host)
+        let o = self.origin.as_deref().unwrap_or_default();
+        let eigen = o.strip_prefix("http://").or_else(|| o.strip_prefix("https://")).map(|h| h.trim_end_matches('/'));
+        !eigen.is_some_and(|h| h.eq_ignore_ascii_case(host) || gelistet(host_name(h)))
+    }
+}
+
+/// `host[:port]` without the port and the brackets of an IPv6 address.
+fn host_name(host: &str) -> &str {
+    match host.rsplit_once(':') {
+        Some((n, port)) if port.bytes().all(|b| b.is_ascii_digit()) => n,
+        _ => host,
+    }
+    .trim_matches(['[', ']'])
+}
+
+/// Names nobody can register on the internet, so no foreign web page can point one of them at MBP.
+fn lokaler_name(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    // fritz.box belongs to the router maker (WIPO D2024-0706): names below it are local, the domain itself is not
+    name.parse::<std::net::IpAddr>().is_ok()
+        || !name.contains('.')
+        || [".local", ".lan", ".internal", ".home.arpa", ".fritz.box"].iter().any(|e| name.ends_with(e))
+}
+
+/// Decides a POST from its headers alone: others than the admin networks and foreign web pages get 403
+/// before the body is read, so nobody else can send 64 MB or hold the connection for 120 s.
+pub fn vorpruefung(app: &App, method: &str, peer: &str, kopf: &Kopf) -> Option<Response> {
+    if method != "POST" {
+        return None;
+    }
+    if !app.admin_erlaubt(peer) {
+        return Some(Response::json(403, &json!({"error": "Bedienung nur aus dem LAN"})));
+    }
+    let text = match kopf.ablehnung(&app.cfg.allowed_hosts)? {
+        None => "Anfrage einer fremden Webseite abgelehnt".to_string(),
+        Some(name) => format!(
+            "Der Name {} ist hier nicht eingetragen. Öffne ModBusProxy über die IP-Adresse oder trage den Namen in allowed_hosts ein.",
+            bereinigt(&name)
+        ),
+    };
+    Some(Response::json(403, &json!({ "error": text })))
+}
+
+/// A host name for display: only the characters of names and addresses, at most 64 of them.
+fn bereinigt(name: &str) -> String {
+    name.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '_')).take(64).collect()
+}
+
+/// Largest body and time to receive it (module list import and add-on uploads are large and slow).
 fn body_limit(app: &App, target: &str) -> (usize, u64) {
     let path = target.split('?').next().unwrap_or("");
+    if path == MD_DATEI || path == "/api/v1/moduldaten/datei" {
+        return (MD_MAX, 120);
+    }
     app.erweiterung().and_then(|e| e.grenze(path)).unwrap_or((MAX_BODY, 5))
 }
 
@@ -50,7 +149,7 @@ fn form_to_json(body: &str) -> Value {
 mod ui {
     use mbp_core::{App, edition};
 
-    const CSS: &str = concat!(include_str!("../ui/base.css"), include_str!("../ui/layout.css"));
+    const CSS: &str = concat!(include_str!("../ui/base.css"), include_str!("../ui/layout.css"), include_str!("../ui/moduldaten.css"));
     const HTML: &str = include_str!("../ui/index.html");
 
     /// Style sheet with that of the add-on, if any.
@@ -64,6 +163,7 @@ mod ui {
     pub fn js(app: &App) -> String {
         let mut s = String::from("\"use strict\";\n(function () {\n");
         s.push_str(include_str!("../ui/app.js"));
+        s.push_str(include_str!("../ui/moduldaten.js"));
         s.push_str(app.erweiterung().map_or("", |e| e.skript()));
         s.push_str("\n})();\n");
         s
@@ -131,6 +231,17 @@ pub async fn route(app: &App, method: &str, target: &str, body: &[u8], peer: &st
                 Err(e) => Response::json(400, &json!({"error": e})),
             }
         }
+        ("GET", "/api/moduldaten/suche") => Response::json(200, &app.moduldaten.suche(&query(q, "q").unwrap_or_default())),
+        ("POST", MD_DATEI) if app.admin_erlaubt(peer) => {
+            let (md, b) = (app.moduldaten.clone(), body.to_vec());
+            match tokio::task::spawn_blocking(move || md.datei(&b)).await.unwrap_or_else(|e| Err(e.to_string())) {
+                Ok(n) => {
+                    app.event(&format!("Moduldaten aus Datei: {} Module", mbp_core::util::thousands(n as f64)));
+                    Response::json(200, &app.moduldaten.status())
+                }
+                Err(e) => Response::json(400, &json!({"error": e})),
+            }
+        }
         ("POST", p) if !app.admin_erlaubt(peer) && (p == "/schalter" || p.starts_with("/api/")) => {
             Response::json(403, &json!({"error": "Bedienung nur aus dem LAN"}))
         }
@@ -163,27 +274,37 @@ async fn handle(app: Arc<App>, stream: TcpStream, with_ui: bool) {
         let mut parts = line.split_whitespace();
         let (method, target) = (parts.next()?.to_string(), parts.next()?.to_string());
         let mut length = 0usize;
+        let mut kopf = Kopf::default();
         loop {
             let mut h = String::new();
             if rd.read_line(&mut h).await.ok()? == 0 || h == "\r\n" || h == "\n" {
                 break;
             }
-            if let Some((k, v)) = h.split_once(':')
-                && k.eq_ignore_ascii_case("content-length")
-            {
-                length = v.trim().parse::<usize>().ok()?.min(body_limit(&app, &target).0);
+            if let Some((k, v)) = h.split_once(':') {
+                if k.eq_ignore_ascii_case("content-length") {
+                    length = v.trim().parse::<usize>().ok()?;
+                }
+                kopf.setzen(k, v);
             }
         }
-        Some((method, target, length))
+        Some((method, target, length, kopf))
     })
     .await;
-    let Ok(Some((method, target, length))) = req else { return };
-    let secs = body_limit(&app, &target).1;
-    let mut body = vec![0u8; length];
-    if !matches!(timeout(Duration::from_secs(secs), rd.read_exact(&mut body)).await, Ok(Ok(_))) {
-        return;
-    }
-    let r = route(&app, &method, &target, &body, &peer, with_ui).await;
+    let Ok(Some((method, target, length, kopf))) = req else { return };
+    let r = match vorpruefung(&app, &method, &peer, &kopf) {
+        Some(r) => r,
+        // only a POST (from an admin net, own site) carries a body; for every other method it is
+        // never read, so no announced size makes the server allocate memory or wait for it
+        None if method != "POST" => route(&app, &method, &target, &[], &peer, with_ui).await,
+        None => {
+            let (max, secs) = body_limit(&app, &target);
+            let mut body = vec![0u8; length.min(max)];
+            if !matches!(timeout(Duration::from_secs(secs), rd.read_exact(&mut body)).await, Ok(Ok(_))) {
+                return;
+            }
+            route(&app, &method, &target, &body, &peer, with_ui).await
+        }
+    };
     let head = format!(
         "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
         r.code,

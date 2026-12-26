@@ -32,7 +32,7 @@ const PRIVACY_PATH: &str = "info#datenschutz";
 /// Autostart argument: start in the tray without showing the window
 const ARG_TRAY: &str = "--tray";
 const WINDOW_SIZE: (f64, f64) = (1280.0, 860.0);
-const WINDOW_MIN: (f64, f64) = (1000.0, 560.0);
+const WINDOW_MIN: (f64, f64) = (440.0, 420.0);
 const INFO_SIZE: (f64, f64) = (440.0, 440.0);
 /// --bg of base.css, light and dark: window background before the page paints
 const BG_LIGHT: Color = Color(0xf4, 0xf6, 0xf9, 0xff);
@@ -47,7 +47,7 @@ const WINDOW_FLAGS: StateFlags = StateFlags::SIZE.union(StateFlags::POSITION).un
 enum Phase {
     Starting,
     Ready(server::Server),
-    Failed(String),
+    Failed(server::StartFehler),
 }
 
 struct Shared {
@@ -105,13 +105,16 @@ fn navigate(app: &AppHandle, url: &str) {
 }
 
 /// Starts (or restarts after a failure) the in-process server; the loading page shows the progress.
-fn launch(app: &AppHandle) {
+/// On a retry the error page stays (its main button reads "Startet …") until the new result is there.
+fn launch(app: &AppHandle, retrying: bool) {
     let n = {
         let sh = shared(app);
         *sh.phase.lock().unwrap_or_else(|e| e.into_inner()) = Phase::Starting;
         sh.attempt.fetch_add(1, Ordering::SeqCst) + 1
     };
-    eval(app, &seite::show(&t("laden"), false));
+    if !retrying {
+        eval(app, &seite::show(&t("laden"), false));
+    }
     update_tooltip(app);
     let h = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -134,10 +137,14 @@ fn launch(app: &AppHandle) {
         match url {
             Some(u) => navigate(&h, &u),
             None => {
-                if let Phase::Failed(e) = &*shared(&h).phase.lock().unwrap_or_else(|e| e.into_inner()) {
-                    log::error!("{e}");
-                }
-                eval(&h, &seite::show_failed(&server::log_path()));
+                let script = match &*shared(&h).phase.lock().unwrap_or_else(|e| e.into_inner()) {
+                    Phase::Failed(e) => {
+                        log::error!("{}", e.text);
+                        seite::show_failed(Some(e))
+                    }
+                    _ => seite::show_failed(None),
+                };
+                eval(&h, &script);
                 show_main(&h); // an error is always shown, also after a start in the tray
             }
         }
@@ -154,6 +161,21 @@ fn launch(app: &AppHandle) {
     });
 }
 
+/// The loading page reports that it is ready: show the error, open the control page or keep waiting.
+fn answer(app: &AppHandle) {
+    if let Some(u) = control_url(app) {
+        navigate(app, &u);
+        return;
+    }
+    let script = match &*shared(app).phase.lock().unwrap_or_else(|e| e.into_inner()) {
+        Phase::Failed(e) => Some(seite::show_failed(Some(e))),
+        _ => None,
+    };
+    if let Some(s) = script {
+        eval(app, &s);
+    }
+}
+
 /// [Erneut versuchen] on the loading page: open the control page if it is up, otherwise start again.
 fn retry(app: &AppHandle) {
     if let Some(u) = control_url(app) {
@@ -162,10 +184,27 @@ fn retry(app: &AppHandle) {
     }
     let failed = matches!(*shared(app).phase.lock().unwrap_or_else(|e| e.into_inner()), Phase::Failed(_));
     if failed {
-        launch(app);
+        launch(app, true);
     } else {
         eval(app, &seite::show(&t("laden"), false)); // still starting: keep waiting
     }
+}
+
+/// Version as shown, like the client's: "2.0.0-beta.1" → "2.0.0 Beta 1".
+pub fn version_anzeige(version: &str) -> String {
+    match version.split_once('-') {
+        Some((n, stufe)) => {
+            let mut c = stufe.chars();
+            let s: String = c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default();
+            format!("{n} {}", s.replace('.', " "))
+        }
+        None => version.to_string(),
+    }
+}
+
+/// Window title with the version: "ModBusProxy 2.0.0 Beta 1".
+fn window_title(version: &str) -> String {
+    format!("{} {}", edition::NAME, version_anzeige(version))
 }
 
 /// Quit, asking first while systems are connected to the proxy.
@@ -194,6 +233,13 @@ fn set_background(w: &tauri::WebviewWindow) {
 
 fn open_file(path: &std::path::Path) {
     if let Err(e) = std::process::Command::new("explorer").arg(path).spawn() {
+        log::warn!("{}: {e}", path.display());
+    }
+}
+
+/// The config file opens in the Windows editor (a .json may have no or an unsuitable default app).
+fn edit_file(path: &std::path::Path) {
+    if let Err(e) = std::process::Command::new("notepad.exe").arg(path).spawn() {
         log::warn!("{}: {e}", path.display());
     }
 }
@@ -245,6 +291,11 @@ fn show_info(app: &AppHandle) {
 }
 
 fn on_close(w: &tauri::Window) {
+    // after a failed start nothing runs: closing the window ends the app instead of a silent tray process
+    if matches!(*shared(w.app_handle()).phase.lock().unwrap_or_else(|e| e.into_inner()), Phase::Failed(_)) {
+        w.app_handle().exit(0);
+        return;
+    }
     let _ = w.hide();
     if !server::flag(FLAG_TRAY_NOTICE) {
         server::set_flag(FLAG_TRAY_NOTICE);
@@ -336,13 +387,20 @@ fn main() {
         .setup(move |app| {
             let h = app.handle().clone();
             let w = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::External(seite::data_url().parse()?))
-                .title(edition::NAME)
+                .title(window_title(edition::VERSION))
                 .inner_size(WINDOW_SIZE.0, WINDOW_SIZE.1)
                 .min_inner_size(WINDOW_MIN.0, WINDOW_MIN.1)
                 .center()
                 .visible(false)
                 .on_navigation(move |url| {
                     match url.host_str() {
+                        // the loading page is ready: answer with the current state (a start can be over
+                        // before the page has loaded, its result would otherwise be lost)
+                        Some(seite::READY_HOST) => {
+                            let h = h.clone();
+                            tauri::async_runtime::spawn(async move { answer(&h) });
+                            false
+                        }
                         Some(seite::RETRY_HOST) => {
                             let h = h.clone();
                             tauri::async_runtime::spawn(async move { retry(&h) });
@@ -350,6 +408,10 @@ fn main() {
                         }
                         Some(seite::LOG_HOST) => {
                             open_file(&server::log_path());
+                            false
+                        }
+                        Some(seite::CONFIG_HOST) => {
+                            edit_file(&server::config_path());
                             false
                         }
                         _ => true,
@@ -361,7 +423,7 @@ fn main() {
             if !in_tray {
                 show_main(app.handle());
             }
-            launch(app.handle());
+            launch(app.handle(), false);
             Ok(())
         })
         .on_window_event(|w, e| {
@@ -381,4 +443,14 @@ fn main() {
                 s.shutdown();
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn fenstertitel() {
+        let name = mbp_core::edition::NAME;
+        assert_eq!(super::window_title("2.0.0-beta.1"), format!("{name} 2.0.0 Beta 1"));
+        assert_eq!(super::window_title("2.0.0"), format!("{name} 2.0.0"));
+    }
 }

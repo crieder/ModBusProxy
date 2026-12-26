@@ -18,7 +18,7 @@ fn main() {
     }
 
     // Jeder Befehl braucht einen Eintrag hier und in capabilities/default.json
-    let cmds = &["produkt", "pruefen", "lizenztext", "statistik_status", "statistik_setzen"];
+    let cmds = &["produkt", "pruefen", "lizenztext", "statistik_status", "statistik_setzen", "update_status", "update_setzen"];
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(cmds)))
         .expect("tauri-build");
 }

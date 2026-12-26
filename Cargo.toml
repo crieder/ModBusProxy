@@ -4,7 +4,7 @@ members = ["crates/mbp-core", "crates/mbp-web", "crates/mbp-server"]
 exclude = ["apps"]
 
 [workspace.package]
-version = "2.0.0"
+version = "2.0.0-beta.1"
 edition = "2024"
 publish = false
 license = "LicenseRef-PolyForm-Shield-1.0.0"
@@ -19,6 +19,7 @@ log = "0.4"
 getrandom = "0.4"
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+calamine = { version = "0.40", default-features = false }
 mbp-core = { path = "crates/mbp-core" }
 mbp-web = { path = "crates/mbp-web" }
 

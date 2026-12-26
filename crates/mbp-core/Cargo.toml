@@ -16,6 +16,8 @@ log.workspace = true
 ureq.workspace = true
 rustls.workspace = true
 getrandom.workspace = true
+# Module list import (xlsx/xls), all editions
+calamine.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

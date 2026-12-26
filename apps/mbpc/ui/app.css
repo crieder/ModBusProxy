@@ -215,3 +215,8 @@ a { color: var(--accent); }
 .dse ul { background: none; border: 0; border-radius: 0; padding-left: var(--abstand); list-style: disc; margin: 0 0 var(--abstand); }
 .dse li { display: list-item; min-height: 0; }
 .dse li + li { border-top: 0; margin-top: var(--abstand-klein); }
+/* Version und Hinweis auf eine neue Version */
+.leiste-version { margin-left: auto; white-space: nowrap; }
+.neu-link { font-size: 13px; font-weight: 600; }
+.neu-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+.neu-link:active { opacity: .7; }

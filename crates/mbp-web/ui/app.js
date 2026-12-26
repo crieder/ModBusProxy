@@ -71,7 +71,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeApply
 const activeNav = (u) => u === "/" ? path === "/" : path === u || path.startsWith(u + "/");
 function navHtml() {
   const warnDev = S && S.devices.some((d) => d.enabled && !d.connected);
-  const warnStat = S && (S.statistik || []).some((t) => t.fehlerquote_pct > 5);
+  const warnStat = S && statGer().some((g) => g.quote > 5);
   return "<ul>" + NAV.map((n) => {
     if (!n) return '<li class="sep" role="separator"></li>';
     const [t, u, ic] = n, cur = activeNav(u) ? ' aria-current="page"' : "";
@@ -130,6 +130,7 @@ const devById = (id) => S.devices.find((d) => d.id === id);
 const ro = () => !!S && S.admin_erlaubt === false;
 const ADM = () => (S && S.admin) || { netze: [], quelle: "datei" };
 const NST = () => (S && S.nutzungsstatistik) || { an: false, quelle: "einstellung", einstellung: false };
+const NV = () => (S && S.neue_version) || { verfuegbar: false, an: false };
 /** Units der Registerliste, die häufigste zuerst. */
 const devUnits = (d) => { const n = {}; for (const r of d.registers || []) n[r.unit] = (n[r.unit] || 0) + 1; return Object.keys(n).sort((a, b) => n[b] - n[a] || a - b); };
 const unitTxt = (d) => { const u = devUnits(d); return u.length > 1 ? "mehrere (" + u.join(", ") + ")" : u[0] || "–"; };
@@ -196,6 +197,7 @@ function head() {
   if (S.schalter.wirksam !== "ein") b += '<div class="band warn">' + (S.schalter.wirksam === "pause" ? "Automatik pausiert, noch " + restMin() + NNBSP + "min: Schreibzugriffe gesperrt." : "Automatik aus: Schreibzugriffe gesperrt.") + (path === "/automatik" ? "" : ' <a href="/automatik">Ändern</a>') + "</div>";
   if (ro()) b += '<div class="band warn ro">' + svg("lock", 16) + "<span><b>Nur Ansicht.</b> Ändern kannst Du hier nur von einem Rechner im Netz " + esc(ADM().netze.join(", ")) + " aus.</span></div>";
   morph($("#bands"), b); morph($("#side"), navHtml()); morph($("#side2"), navHtml());
+  morph($("#ver"), verKopf()); neuPille();
 }
 
 // ---- Seiten ------------------------------------------------------------------------------
@@ -218,10 +220,10 @@ function pHome() {
   const list = '<ul class="dlist">' + devSorted().map((d) => '<li><span class="dot ' + devState(d)[0] + '"></span><b>' + nb(d.title) + "</b>" + (isMaster(d) ? nlPill() : "") + '<span class="ms">' + unit(ms(d), "ms", 1) + "</span></li>").join("") + "</ul>";
   const demo = S.systeme.filter((s) => sysModes(s.name).length).length;
   const t = totals(), L = latAll(), [ac, at, atx] = autoState();
-  const hint = !pro() && localStorage.getItem("mbp.prohint.streifen") !== "aus" ? '<div class="strip">' + proRow("Netz, Autarkie, Energie und Ladestand auf einen Blick mit " + esc(P().pro_kuerzel),
+  const hint = !pro() && (X.frei || P().pro_url) && localStorage.getItem("mbp.prohint.streifen") !== "aus" ? '<div class="strip">' + proRow("Netz, Autarkie, Energie und Ladestand auf einen Blick mit " + esc(P().pro_kuerzel),
     '<button class="ibtn x" id="hidehint" title="Hinweis ausblenden" aria-label="Hinweis ausblenden">' + XICON + "</button>") + "</div>" : "";
   const first = S.devices.length ? "" : firstBand(); // Erststart
-  return '<div class="home">' + phead("Übersicht", "läuft seit " + dur(S.uptime_s) + " · Version " + esc(P().version)) + first + (pro() && X.strip ? X.strip() : hint) + '<div class="tiles">' +
+  return '<div class="home">' + phead("Übersicht", "läuft seit " + dur(S.uptime_s)) + first + (pro() && X.strip ? X.strip() : hint) + '<div class="tiles">' +
     '<a class="tile tile--geraete" href="/geraete"><div class="th"><span class="tico">' + svg("dev", 24) + "</span><h2>Geräte</h2>" + CHEV + "</div>" + list +
     (miss ? '<div class="tbody end">' + pill("warn", miss + " nicht verbunden") + "</div>" : "") + "</a>" +
     tile("/systeme", "sys", "Systeme", nf(S.systeme.length), "Smarthome-Systeme" + (demo ? " · " + demo + " im Demo-Betrieb" : ""), demo ? pill("demo", "Demo") : "") +
@@ -377,22 +379,71 @@ function pSystems() {
       : '<div class="empty">' + svg("sys", 32) + '<p>Noch kein System eingetragen.</p><a class="btn pri" href="/einstellungen#systeme">System eintragen</a></div>');
 }
 
+// ---- Version in der Kopfzeile -------------------------------------------
+// "2.0.0-beta.1" -> ["2.0.0", "Beta 1"]; ohne Zusatz ist der zweite Teil leer
+const verTeile = (v) => { const [a, b = ""] = String(v || "").split(/-(.*)/); return [a, b ? b.charAt(0).toUpperCase() + b.slice(1).replace(/\./g, " ") : ""]; };
+const verHtml = (wort, v) => { const [n, z] = verTeile(v); return '<span class="v"><span class="w">' + wort + " </span>" + esc(n) + (z ? ' <i class="vbeta">' + esc(z) + "</i>" : "") + "</span>"; };
+// window.MBPC_VERSION setzt der ModBusProxy Client auf jeder Seite
+const verKopf = () => verHtml("Version", P().version) + (window.MBPC_VERSION ? verHtml("Client", window.MBPC_VERSION).replace('class="v"', 'class="v c"') : "");
+
+// ---- Hinweis auf eine neue Version, nur Windows-Apps ---------------------
+// In der MBP-App P().neu = { version, url }; der ModBusProxy Client setzt window.MBPC_NEU = { version, url }
+function neuPille() {
+  const c = window.MBPC_NEU, n = window.MBPC_VERSION ? c : P().neu, a = $("#neu"); a.hidden = !n; if (!n) return;
+  const v = verTeile(n.version).filter(Boolean).join(" "), lang = "Neue " + (c ? "Client-Version " : "Version ") + v + " verfügbar";
+  a.href = n.url; a.title = lang; a.setAttribute("aria-label", lang + ", öffnet die Produktseite im Browser");
+  a.innerHTML = '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5"/></svg><span class="nl">' + esc(lang).replace("Client-", "Client\u2011") + '</span><span class="ns">Neu: ' + (c ? "Client " : "") + esc(v) + "</span>";
+}
+
+// ---- Statistik: eine Zeile je Gerät -------------------------------------
+const statOpen = new Set();
+const SART = [["timeout", "Keine Antwort (Timeout)"], ["reset", "Vom Gerät getrennt (Reset)"], ["nicht_verbunden", "Gerät nicht verbunden"], ["exception", "Vom Gerät abgelehnt (Exception)"], ["sonstige", "Sonstige Fehler"]];
+// Summen je Gerät. Zeilen mit Unit "alle" enthalten nur Verbindungsabbrüche und zählen beim Gerät mit
+function statGer() {
+  const m = new Map(), leer = (name) => ({ name, anfragen: 0, fehler: 0, rate: 0, abbrueche: 0, timeout: 0, reset: 0, nicht_verbunden: 0, exception: 0, units: [] });
+  for (const d of devSorted()) m.set(d.name, leer(d.name)); // auch Geräte ohne Anfragen
+  for (const x of S.statistik || []) {
+    let g = m.get(x.geraet);
+    if (!g) { if (!x.anfragen && !x.abbrueche) continue; m.set(x.geraet, g = leer(x.geraet)); } // heute entferntes Gerät
+    g.anfragen += x.anfragen; g.fehler += x.fehler; g.rate += x.je_min_stunde || 0; g.abbrueche += x.abbrueche;
+    for (const k of ["timeout", "reset", "nicht_verbunden", "exception"]) g[k] += x[k] || 0;
+    if (x.anfragen) g.units.push(x);
+  }
+  for (const g of m.values()) { g.quote = g.anfragen ? 100 * g.fehler / g.anfragen : null; g.sonstige = Math.max(0, g.fehler - g.timeout - g.reset - g.nicht_verbunden - g.exception); g.units.sort((a, b) => b.anfragen - a.anfragen); }
+  return [...m.values()];
+}
+// optionales Feld unit_namen am Gerät, z. B. { "64": "Schalter und Ladezustand" }; ohne Eintrag bleibt es bei "Unit 64"
+const unitName = (name, u) => { const d = S.devices.find((x) => x.name === name), t = d && d.unit_namen && d.unit_namen[u]; return t ? '<span class="un">' + esc(t) + "</span>" : ""; };
+const quoteZelle = (q, lab) => '<td class="r ' + (q > 5 ? "q-err" : q > 1 ? "q-warn" : "") + '">' + (lab ? '<span class="slab">Fehlerquote </span>' : "") + (q == null ? "–" : nf(q, 2) + NNBSP + "%") + "</td>";
+function statCard() {
+  const rows = statGer().map((g, i) => {
+    const auf = statOpen.has(g.name), id = "sd-" + i, arten = SART.filter(([k]) => g[k]);
+    let h = '<tr class="sg"><td class="name"><button type="button" class="sexp" data-so="' + esc(g.name) + '" aria-expanded="' + auf + '" aria-controls="' + id + '"><b>' + nb(g.name) + '</b></button></td><td class="r"><span class="slab">Anfragen </span>' + nf(g.anfragen) + '</td><td class="r w">' + nf(g.rate, 1) + '</td><td class="r w">' + nf(g.fehler) + "</td>" + quoteZelle(g.quote, true) + '<td class="r w">' + nf(g.abbrueche) + "</td></tr>";
+    h += '<tr class="sdet" id="' + id + '"' + (auf ? "" : " hidden") + '><td colspan="6"><div class="sdin">' +
+      '<dl class="sdl nurschmal"><dt>Anfragen je Minute</dt><dd>' + nf(g.rate, 1) + "</dd><dt>Fehler</dt><dd>" + nf(g.fehler) + "</dd><dt>Verbindungsabbrüche</dt><dd>" + nf(g.abbrueche) + "</dd></dl>" +
+      "<div><h3>Fehler nach Art</h3>" + (arten.length ? '<dl class="sdl">' + arten.map(([k, t]) => "<dt>" + t + "</dt><dd>" + nf(g[k]) + "</dd>").join("") + "</dl>" : '<p class="muted">' + (g.anfragen ? "Heute keine Fehler." : "Heute noch keine Anfragen.") + "</p>") + "</div>" +
+      (g.units.length > 1 ? '<div><h3>Aufteilung nach Unit</h3><table class="sut"><thead><tr><th>Unit</th><th class="r">Anfragen</th><th class="r">Fehler</th><th class="r">Fehlerquote</th></tr></thead><tbody>' +
+        g.units.map((x) => "<tr><td><span class=\"nowrap\">Unit " + esc(x.unit) + "</span>" + unitName(g.name, x.unit) + '</td><td class="r">' + nf(x.anfragen) + '</td><td class="r">' + nf(x.fehler) + "</td>" + quoteZelle(x.fehlerquote_pct) + "</tr>").join("") +
+        '</tbody></table><p class="muted">Über eine Adresse sind oft mehrere Teilgeräte erreichbar. Jedes hat eine eigene Nummer, die Unit.</p></div>' : "") + "</div></td></tr>";
+    return h;
+  }).join("");
+  return card("Je Gerät", rows ? '<div class="tw"><table class="stg"><thead><tr><th>Gerät</th><th class="r">Anfragen</th><th class="r w">je Minute</th><th class="r w">Fehler</th><th class="r">Fehlerquote</th><th class="r w">Abbrüche</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+    : '<div class="empty">' + svg("stat", 32) + "<p>Noch kein Gerät eingerichtet.</p></div>");
+}
+
 function pStats() {
   document.title = "Statistik · " + P().kuerzel;
   const t = totals(), st = S.statistik || [];
   const kv = '<div class="kv"><div><b>' + (t.rate == null ? "–" : nf(t.rate)) + "</b><span>Anfragen/min (diese Stunde)</span></div><div" + (t.quote > 5 ? ' class="alarm"' : "") + "><b>" + unit(t.quote, "%", 2) + "</b><span>Fehlerquote heute</span></div>" +
     "<div><b>" + nf(t.req) + "</b><span>Anfragen heute</span></div><div><b>" + nf(st.reduce((s, x) => s + x.abbrueche, 0)) + "</b><span>Verbindungsabbrüche</span></div></div>";
-  const names = [...new Set(st.map((x) => x.geraet))];
-  const chips = '<div class="chips" role="group" aria-label="Gerät filtern">' + ["alle"].concat(names).map((n) => '<button class="chip" data-sf="' + esc(n) + '" aria-pressed="' + (statFilter === n) + '">' + (n === "alle" ? "Alle" : nb(n)) + "</button>").join("") + "</div>";
-  const rows = st.filter((x) => (x.anfragen || x.abbrueche) && (statFilter === "alle" || x.geraet === statFilter)).map((x) => { const q = x.fehlerquote_pct, qc = q > 5 ? "q-err" : q > 1 ? "q-warn" : "";
-    return '<tr><td class="name"><b>' + nb(x.geraet) + "</b></td><td>" + esc(x.unit) + '</td><td class="r">' + nf(x.anfragen) + '</td><td class="r">' + nf(x.je_min_stunde, 1) + '</td><td class="r">' + nf(x.fehler) +
-      '</td><td class="r ' + qc + '">' + nf(q, 2) + NNBSP + '%</td><td class="r">' + nf(x.timeout) + '</td><td class="r">' + nf(x.reset) + '</td><td class="r">' + nf(x.nicht_verbunden) + '</td><td class="r">' + nf(x.exception) + '</td><td class="r">' + nf(x.abbrueche) + "</td></tr>"; }).join("");
+  const names = [...new Set(statGer().map((g) => g.name))];
+  const chips = names.length < 2 ? "" : '<div class="chips" role="group" aria-label="Gerät filtern">' + ["alle"].concat(names).map((n) => '<button class="chip" data-sf="' + esc(n) + '" aria-pressed="' + (statFilter === n) + '">' + (n === "alle" ? "Alle" : nb(n)) + "</button>").join("") + "</div>";
   const fails = (S.ausfaelle || []).filter((f) => statFilter === "alle" || f.geraet === statFilter).map((f) => '<tr><td class="nowrap mono">' + esc(String(f.zeit).slice(11, 19)) + "</td><td>" + nb(f.geraet) + "</td><td>" + esc(f.art) + '</td><td class="mono">' + esc(f.register) + "</td><td>" + esc(f.client) + '</td><td><span class="clamp">' + esc(f.detail) + "</span></td></tr>").join("");
   const today = new Date().toLocaleDateString("sv-SE");
-  return crumbs([["Übersicht", "/"], ["Statistik", "/statistik"]]) + phead("Statistik", "heute · je Gerät und Unit", '<a class="btn" href="/api/export?art=stunden&amp;tag=' + today + '">CSV Stunden</a><a class="btn" href="/api/export?art=ausfaelle&amp;tag=' + today + '">CSV Ausfälle</a>') +
+  return crumbs([["Übersicht", "/"], ["Statistik", "/statistik"]]) + phead("Statistik", "heute", '<a class="btn" href="/api/export?art=stunden&amp;tag=' + today + '">CSV Stunden</a><a class="btn" href="/api/export?art=ausfaelle&amp;tag=' + today + '">CSV Ausfälle</a>') +
     '<div class="cards">' + card("Kennzahlen", kv) +
-    card("Je Gerät", chips + (rows ? '<div class="tw"><table><thead><tr><th>Gerät</th><th>Unit</th><th class="r">Anfragen</th><th class="r">je min</th><th class="r">Fehler</th><th class="r">Quote</th><th class="r">Timeout</th><th class="r">Reset</th><th class="r">nicht verb.</th><th class="r">Exception</th><th class="r">Abbrüche</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : '<div class="empty">' + svg("stat", 32) + "<p>Heute noch keine Anfragen.</p></div>")) +
-    card("Letzte Ausfälle", fails ? '<div class="tw"><table><thead><tr><th>Zeit</th><th>Gerät</th><th>Art</th><th>Register</th><th>Client</th><th>Detail</th></tr></thead><tbody>' + fails + "</tbody></table></div>" : '<div class="empty"><p>Keine Ausfälle.</p></div>') + "</div>";
+    statCard() +
+    card("Letzte Ausfälle", chips + (fails ? '<div class="tw"><table><thead><tr><th>Zeit</th><th>Gerät</th><th>Art</th><th>Register</th><th>Client</th><th>Detail</th></tr></thead><tbody>' + fails + "</tbody></table></div>" : '<div class="empty"><p>Keine Ausfälle.</p></div>')) + "</div>";
 }
 
 function spark(d) {
@@ -432,9 +483,10 @@ function pAuto() {
 }
 
 /** Datenschutz (Abschnitt MBP, wörtlich). [Windows] nur bei nutzungsstatistik.art = windows und eingebauter Update-Prüfung, weitere Abschnitte kommen aus der Erweiterung (X.dse). */
-const DSE_LOKAL = "<p><b>Lokal gespeichert.</b> Geräte, Einstellungen, Schalter, Statistik und Protokoll speichert MBP nur in seinem Datenordner. Im Docker-Container ist das <code>/config</code>, in der Windows-App <code>%APPDATA%\\MBP</code>. MBP verbindet sich mit Deinen Geräten und Smarthome-Systemen nur in Deinem Netz. Der Entwickler erhält diese Daten nicht.</p>", DSE_WIN = "<p><b>Update-Prüfung.</b> Beim Start und danach regelmäßig fragt die Windows-App beim Server des Entwicklers software.solutions.foryou.at, ob es eine neue Version gibt. Dabei sieht der Server Deine IP-Adresse und die Programmversion. Das Zugriffsprotokoll wird nach ca. 31 Tagen gelöscht. Rechtsgrundlage ist das berechtigte Interesse an sicheren, aktuellen Programmen (Art. 6 Abs. 1 lit. f DSGVO).</p>", DSE_STAT = "<p><b>Nutzungsstatistik.</b> Beim Start und danach höchstens alle drei Stunden, solange MBP läuft, sendet MBP an software.solutions.foryou.at eine zufällige Kennung dieser Installation, die Programmversion, das Datum, die gerundete Laufzeit, die Installationsart (Docker oder Windows) und die Ausgabe (frei oder Pro). Die Kennung erzeugt MBP nur dafür. Sie ist nicht aus Gerät, Konto oder Benutzername abgeleitet. Namen, Konten, Dateien, Messwerte oder andere Inhalte werden nicht gesendet. Die Nutzungsstatistik gehört zum Programm.</p><ul><li><i>Wozu:</i> Mit möglichst wenigen Daten die Zahl der Installationen und die durchschnittliche Laufzeit kennen und Weiterentwicklung, Wartung und Server danach ausrichten.</li><li><i>Wer:</i> Verantwortlich ist Software.Solutions.ForYou.at, Inhaber Carsten Rieder (siehe Impressum). Server und Hoster sind in Österreich, die Daten bleiben in der EU.</li><li><i>Wie lange:</i> Einträge zu einer Kennung bis zu Deinem Widerspruch, spätestens 12 Monate nach der letzten Übermittlung. Das Zugriffsprotokoll des Servers ca. 31 Tage, Sicherungskopien des Hosters 48 Stunden. Zusammengefasste Zahlen ohne Kennung bewahren wir auf.</li><li><i>Rechtsgrundlage:</i> Unser berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO). Die Daten sind pseudonym, enthalten keine Inhalte, und wir verknüpfen sie mit nichts anderem. Das Statistik-Skript speichert Deine IP-Adresse nicht, sie steht nur im Zugriffsprotokoll des Servers.</li><li><i>Dein Recht:</i> Du kannst jederzeit widersprechen (Art. 21 DSGVO), indem Du in den Einstellungen der Steuerseite „Nutzungsstatistik senden“ ausschaltest. Im Docker-Container geht das auch mit der Umgebungsvariable <code>MBP_STATISTIK=aus</code> (in <code>compose.yaml</code> oder mit <code>docker run -e</code>). MBP sendet dann nichts mehr, bittet den Server, die Daten dieser Installation zu löschen, und löscht die Kennung. Ohne Internetverbindung holt MBP die Löschbitte beim nächsten Start nach. MBP lässt sich danach weiter verwenden.</li></ul>", DSE_RECHTE = "<p><b>Deine Rechte.</b> Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung und Widerspruch sowie das Recht auf Beschwerde bei der Datenschutzbehörde. Kontakt: siehe Impressum auf software.solutions.foryou.at.</p>";
-// Die Windows-App prüft noch nicht auf Updates: Absatz „Update-Prüfung“ ausgeblendet. Beim Einbau der Prüfung auf true setzen, Wortlaut unverändert.
-const UPDATE_PRUEFUNG = false;
+const DSE_LOKAL = "<p><b>Lokal gespeichert.</b> Geräte, Einstellungen, Schalter, Statistik und Protokoll speichert MBP nur in seinem Datenordner. Im Docker-Container ist das <code>/config</code>, in der Windows-App <code>%APPDATA%\\MBP</code>. MBP verbindet sich mit Deinen Geräten und Smarthome-Systemen nur in Deinem Netz. Der Entwickler erhält diese Daten nicht.</p>", DSE_WIN = "<p><b>Update-Prüfung.</b> Beim Start und danach höchstens einmal am Tag lädt die Windows-App vom Server des Entwicklers software.solutions.foryou.at eine kleine Datei mit der aktuellen Versionsnummer. Dabei sieht der Server Deine IP-Adresse, den Zeitpunkt und die Programmkennung <code>ModBusProxy/&lt;Version&gt;</code>. Eine Kennung der Installation, des Geräts oder des Nutzers wird nicht gesendet, auch sonst nichts. Das Zugriffsprotokoll wird nach ca. 31 Tagen gelöscht. Ist eine neuere Version verfügbar, zeigt die App neben der Versionsanzeige einen Hinweis mit Link zur Produktseite. Die App lädt und installiert dabei nichts.</p><ul><li><i>Rechtsgrundlage:</i> Unser berechtigtes Interesse, Dich auf sichere und aktuelle Versionen hinzuweisen (Art. 6 Abs. 1 lit. f DSGVO).</li><li><i>Abschalten:</i> In den Einstellungen unter „Zugriff“ „Nach neuen Versionen suchen“ ausschalten. Die App fragt dann nicht mehr nach und lässt sich weiter verwenden.</li></ul>", DSE_STAT = "<p><b>Nutzungsstatistik.</b> Beim Start und danach höchstens alle drei Stunden, solange MBP läuft, sendet MBP an software.solutions.foryou.at eine zufällige Kennung dieser Installation, die Programmversion, das Datum, die gerundete Laufzeit, die Installationsart (Docker oder Windows) und die Ausgabe (frei oder Pro). Die Kennung erzeugt MBP nur dafür. Sie ist nicht aus Gerät, Konto oder Benutzername abgeleitet. Namen, Konten, Dateien, Messwerte oder andere Inhalte werden nicht gesendet. Die Nutzungsstatistik gehört zum Programm.</p><ul><li><i>Wozu:</i> Mit möglichst wenigen Daten die Zahl der Installationen und die durchschnittliche Laufzeit kennen und Weiterentwicklung, Wartung und Server danach ausrichten.</li><li><i>Wer:</i> Verantwortlich ist Software.Solutions.ForYou.at, Inhaber Carsten Rieder (siehe Impressum). Server und Hoster sind in Österreich, die Daten bleiben in der EU.</li><li><i>Wie lange:</i> Einträge zu einer Kennung bis zu Deinem Widerspruch, spätestens 12 Monate nach der letzten Übermittlung. Das Zugriffsprotokoll des Servers ca. 31 Tage, Sicherungskopien des Hosters 48 Stunden. Zusammengefasste Zahlen ohne Kennung bewahren wir auf.</li><li><i>Rechtsgrundlage:</i> Unser berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO). Die Daten sind pseudonym, enthalten keine Inhalte, und wir verknüpfen sie mit nichts anderem. Das Statistik-Skript speichert Deine IP-Adresse nicht, sie steht nur im Zugriffsprotokoll des Servers.</li><li><i>Dein Recht:</i> Du kannst jederzeit widersprechen (Art. 21 DSGVO), indem Du in den Einstellungen der Steuerseite „Nutzungsstatistik senden“ ausschaltest. Im Docker-Container geht das auch mit der Umgebungsvariable <code>MBP_STATISTIK=aus</code> (in <code>compose.yaml</code> oder mit <code>docker run -e</code>). MBP sendet dann nichts mehr, bittet den Server, die Daten dieser Installation zu löschen, und löscht die Kennung. Ohne Internetverbindung holt MBP die Löschbitte beim nächsten Start nach. MBP lässt sich danach weiter verwenden.</li></ul>", DSE_RECHTE = "<p><b>Deine Rechte.</b> Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung und Widerspruch sowie das Recht auf Beschwerde bei der Datenschutzbehörde. Kontakt: siehe Impressum auf software.solutions.foryou.at.</p>";
+const DSE_MD = "<p><b>Moduldaten.</b> Wählst Du „Jetzt laden“ oder schaltest Du die automatische Aktualisierung ein, lädt MBP die Modulliste direkt von der California Energy Commission (USA). Dabei sieht deren Server Deine IP-Adresse. Andere Daten sendet MBP dabei nicht. Es gilt die Datenschutzerklärung dieser Stelle. Importierst Du die Datei selbst, geht nichts ins Internet.</p>";
+// Absatz „Update-Prüfung“ zeigen: Die Windows-App fragt nach neuen Versionen (abschaltbar), Docker fragt nie.
+const UPDATE_PRUEFUNG = true;
 function pInfo() {
   document.title = "Info · " + P().kuerzel;
   const kv = (k, v) => "<dt>" + k + "</dt><dd>" + v + "</dd>";
@@ -442,7 +494,7 @@ function pInfo() {
     card("Programm", '<dl class="info">' + kv("Name", esc(P().name) + " (" + esc(P().kuerzel) + ")") + kv("Version", esc(P().version)) + kv("Ausgabe", pro() ? "Pro" : "Frei") +
       kv("Lizenz", P().lizenz ? esc(P().lizenz) : "Quelltext offen unter PolyForm Shield 1.0.0. Das ist keine Open-Source-Lizenz.") +
       kv("Drittlizenzen", "Die Lizenzen der verwendeten Bibliotheken stehen in der Datei THIRD-PARTY-NOTICES. Sie liegt dem Programm bei.") + "</dl>") +
-    card("Datenschutz", '<div class="dse">' + DSE_LOKAL + (UPDATE_PRUEFUNG && NST().art === "windows" ? DSE_WIN : "") + DSE_STAT + (X.dse ? X.dse() : "") + DSE_RECHTE + "</div>", "", ' id="datenschutz"') + "</div>";
+    card("Datenschutz", '<div class="dse">' + DSE_LOKAL + (UPDATE_PRUEFUNG && NST().art === "windows" ? DSE_WIN : "") + DSE_STAT + DSE_MD + (X.dse ? X.dse() : "") + DSE_RECHTE + "</div>", "", ' id="datenschutz"') + "</div>";
 }
 
 function pSettings() {
@@ -474,7 +526,9 @@ function accessCard() {
   return card("Zugriff", '<label class="fld">Wer bedienen darf<input class="mono" id="adm" value="' + esc(A.netze.join(", ")) + '" spellcheck="false"' + (env ? " disabled" : "") + "></label>" +
     '<p class="meta">' + (env ? envNetze(A) : "IP-Adressen oder Netze, mit Komma getrennt, z. B. 192.0.2.0/24. Alle anderen Rechner sehen die Steuerseite nur.") + "</p>" + tip +
     '<div class="toggles"><label class="tline"><span class="tgl"><input type="checkbox" id="nst"' + (!senv && st.einstellung ? " checked" : "") + (senv ? ' disabled aria-describedby="nst-env"' : "") + "><span></span></span>Nutzungsstatistik senden</label></div>" +
-    '<p class="meta"' + (senv ? ' id="nst-env"' : "") + ">" + (senv ? "Ausgeschaltet über MBP_STATISTIK. " : "") + 'Was gesendet wird, steht unter <a href="/info#datenschutz">Info › Datenschutz</a>.</p>', "", ' id="zugriff"');
+    '<p class="meta"' + (senv ? ' id="nst-env"' : "") + ">" + (senv ? "Ausgeschaltet über MBP_STATISTIK. " : "") + 'Was gesendet wird, steht unter <a href="/info#datenschutz">Info › Datenschutz</a>.</p>' +
+    (NV().verfuegbar ? '<div class="toggles"><label class="tline"><span class="tgl"><input type="checkbox" id="nup"' + (NV().an ? " checked" : "") + '><span></span></span>Nach neuen Versionen suchen</label></div>' +
+      '<p class="meta">Fragt beim Start und danach höchstens einmal am Tag nur die aktuelle Versionsnummer ab, ohne Kennung, und zeigt bei einer neuen Version einen Hinweis. Ein Update wird nicht heruntergeladen.</p>' : ""), "", ' id="zugriff"');
 }
 const sysRow = (name, ips) => '<div class="srow" data-sys><label class="fld">Name<input data-s="name" value="' + esc(name) + '" maxlength="40"></label><label class="fld">IP-Adressen, mit Komma getrennt<input class="mono" data-s="ips" value="' + esc(ips) + '" spellcheck="false"><span class="ferr" aria-live="polite"></span></label><button class="btn" data-del>Entfernen</button></div>';
 
@@ -603,6 +657,10 @@ content.addEventListener("click", (e) => {
   if (b.dataset.sw) act("/schalter", b.dataset.sw === "pause" ? { stellung: "pause", bis: Date.now() / 1000 + pauseMin * 60 } : { stellung: b.dataset.sw });
   if (b.dataset.pm) { pauseMin = +b.dataset.pm; if (S.schalter.wirksam === "pause") act("/schalter", { stellung: "pause", bis: Date.now() / 1000 + pauseMin * 60 }); else render(); }
   if (b.dataset.sf) { statFilter = b.dataset.sf; render(); }
+  if (b.dataset.so) { // aufklappen; der Fokus bleibt auf dem Taster desselben Geräts
+    const n = b.dataset.so; statOpen.has(n) ? statOpen.delete(n) : statOpen.add(n); render();
+    const f = $$("[data-so]").find((x) => x.dataset.so === n); if (f && document.activeElement !== f) f.focus();
+  }
   if (b.id === "hidehint") { localStorage.setItem("mbp.prohint.streifen", "aus"); render(); $("h1").focus(); }
   if (b.id === "addbtn") toast("Neue Geräte trägt man derzeit in der Konfigurationsdatei ein.");
   if (b.id === "addsys") { $("#syslist").insertAdjacentHTML("beforeend", sysRow("", "")); markDirty("#systeme"); $("#syslist [data-sys]:last-child input").focus(); }
@@ -692,6 +750,7 @@ async function saveSettings() {
     const a = $("#adm"), n = $("#nst"), norm = (v) => v.split(",").map((x) => x.trim()).filter(Boolean).join(",");
     if (a && !a.disabled && norm(a.value) !== ADM().netze.join(",")) body.admin_nets = a.value;
     if (n && !n.disabled && n.checked !== NST().einstellung) body.statistik = n.checked;
+    const u = $("#nup"); if (u && u.checked !== NV().an) body.updatepruefung = u.checked;
   }
   try { await api("/api/einstellungen", body); dirtyCards.clear(); $$(".cdot").forEach((x) => x.remove()); toast("Gespeichert."); content.innerHTML = ""; await load(); } catch (err) { toast(err.message, true); }
 }

@@ -14,8 +14,10 @@ use crate::device::{Device, MODES};
 use crate::edition;
 use crate::erweiterung::Erweiterung;
 use crate::frame::{read_pdu, u16_at};
+use crate::moduldaten::{Cec, Moduldaten};
 use crate::netz;
 use crate::persist::{self, Control, Switch};
+use crate::neue_version::{self, NeueVersion};
 use crate::statistik::{self, Statistik};
 use crate::stats::Stats;
 use crate::systems::{SystemItem, Systems};
@@ -37,6 +39,10 @@ pub struct App {
     /// Admin networks saved from the settings page (kept in einstellungen.json).
     admin_gespeichert: RwLock<Option<Vec<String>>>,
     pub statistik: Arc<Statistik>,
+    /// Hint about a newer version (Windows app only).
+    pub neue_version: Arc<NeueVersion>,
+    /// Module list the user loads himself (all editions).
+    pub moduldaten: Arc<Moduldaten>,
     /// Add-on of this build, if any.
     erweiterung: Option<Box<dyn Erweiterung>>,
 }
@@ -124,6 +130,14 @@ impl App {
             saved.get("statistik").and_then(Value::as_bool).unwrap_or(true),
             statistik::https(),
         ));
+        // Windows app only and not in tests (no statistics endpoint there either), switchable off by MBP_UPDATEPRUEFUNG=aus
+        let frage = cfg.statistik.art == statistik::Art::Windows
+            && cfg.statistik.basis.is_some()
+            && !statistik::env_aus(std::env::var(neue_version::ENV).ok().as_deref());
+        let neue_version = Arc::new(NeueVersion::new(
+            frage.then(|| neue_version::QUELLE.to_string()),
+            saved.get("updatepruefung").and_then(Value::as_bool).unwrap_or(true),
+        ));
         if cfg.nur_lesen {
             for d in &devices {
                 d.st().locked = true;
@@ -140,6 +154,10 @@ impl App {
                 Some(Charge::new(master, storages, cfg.nur_lesen, Arc::new(move |t: &str| push_event(&ev, t))))
             }
         };
+        let (moduldaten, md_event) = Moduldaten::new(&data, Box::new(Cec));
+        if let Some(e) = md_event {
+            push_event(&events, &e);
+        }
         if let Some(e) = erweiterung.as_mut() {
             e.einrichten(&cfg, &devices, &data, &events)?;
         }
@@ -157,6 +175,8 @@ impl App {
             admin: RwLock::new(admin),
             admin_gespeichert: RwLock::new(admin_gespeichert),
             statistik,
+            neue_version,
+            moduldaten: Arc::new(moduldaten),
             erweiterung,
         }))
     }
@@ -192,9 +212,14 @@ impl App {
     }
 
     pub fn produkt(&self) -> Value {
-        json!({"name": edition::NAME, "kuerzel": edition::KUERZEL, "id": edition::ID, "version": edition::VERSION,
+        let mut p = json!({"name": edition::NAME, "kuerzel": edition::KUERZEL, "id": edition::ID, "version": edition::VERSION,
                "untertitel": edition::UNTERTITEL, "pro_kuerzel": edition::PRO_KUERZEL, "pro_url": edition::PRO_URL, "pro": self.pro(),
-               "lizenz": crate::zusatz::LIZENZ})
+               "lizenz": crate::zusatz::LIZENZ});
+        if let Some(v) = self.neue_version.gefunden() {
+            // the address is fixed in the program, only the checked number comes from the file
+            p["neu"] = json!({"version": v, "url": neue_version::PRODUKTSEITE});
+        }
+        p
     }
 
     /// Writes everything kept in memory to disk (on shutdown).
@@ -236,6 +261,7 @@ impl App {
         let items = serde_json::to_value(&self.sys().items).unwrap_or(Value::Null);
         let mut extra = serde_json::Map::new();
         extra.insert("statistik".into(), json!(self.statistik.einstellung()));
+        extra.insert("updatepruefung".into(), json!(self.neue_version.einstellung()));
         if let Some(n) = &*self.admin_gespeichert.read().unwrap_or_else(|e| e.into_inner()) {
             extra.insert("admin_nets".into(), json!(n));
         }
@@ -264,7 +290,21 @@ impl App {
         if self.statistik.aktiv() {
             tokio::spawn(self.clone().statistik_lauf());
         }
+        if self.neue_version.verfuegbar() {
+            tokio::spawn(self.clone().versions_lauf());
+        }
         Ok(())
+    }
+
+    /// Version check in its own task: never delays the start, without internet it finds nothing.
+    async fn versions_lauf(self: Arc<Self>) {
+        let mut warte = neue_version::ERSTE;
+        loop {
+            tokio::time::sleep(warte).await;
+            warte = neue_version::TAKT;
+            let n = self.neue_version.clone();
+            let _ = tokio::task::spawn_blocking(move || n.schritt()).await;
+        }
     }
 
     /// Usage statistics in its own task: never delays the start, answers are ignored.
@@ -292,6 +332,10 @@ impl App {
             }
             if let Some(c) = &self.charge {
                 c.watch_calibration().await;
+            }
+            if self.moduldaten.auto_faellig(unix_now()) {
+                let ev = self.events.clone();
+                let _ = self.moduldaten.laden(true, move |t| push_event(&ev, t));
             }
             if let Some(e) = &self.erweiterung {
                 e.takt(&self);
@@ -335,6 +379,8 @@ impl App {
             "nur_lesen": self.cfg.nur_lesen,
             "admin": self.admin_status(),
             "nutzungsstatistik": self.statistik.status(),
+            "neue_version": json!({"verfuegbar": self.neue_version.verfuegbar(), "an": self.neue_version.einstellung(), "version": self.neue_version.gefunden()}),
+            "moduldaten": self.moduldaten.status(),
         });
         if let Some(e) = &self.erweiterung {
             e.status(self, &mut v);
@@ -369,6 +415,11 @@ impl App {
             Some(Value::Bool(b)) => Some(*b),
             Some(v @ (Value::String(_) | Value::Number(_))) => Some(truthy(Some(v)) && !statistik::env_aus(Some(&text(Some(v))))),
             Some(_) => return err(400, "statistik: true|false"),
+        };
+        let pruefung_neu = match req.get("updatepruefung") {
+            None => None,
+            Some(Value::Bool(b)) => Some(*b),
+            Some(_) => return err(400, "updatepruefung: true|false"),
         };
         if let Some(list) = req.get("systeme") {
             let clean = match Systems::validate(list) {
@@ -432,11 +483,49 @@ impl App {
                 h.spawn_blocking(move || s.schritt(false));
             }
         }
+        if let Some(an) = pruefung_neu
+            && self.neue_version.setzen(an)
+        {
+            self.event(&format!("Suche nach neuen Versionen {}", if an { "eingeschaltet" } else { "ausgeschaltet" }));
+            if an
+                && self.neue_version.verfuegbar()
+                && let Ok(h) = tokio::runtime::Handle::try_current()
+            {
+                let n = self.neue_version.clone();
+                h.spawn_blocking(move || n.schritt());
+            }
+        }
         self.save_settings();
         let mut parts = vec![format!("{} Systeme", self.sys().items.len())];
         parts.extend(self.devices.iter().map(|d| format!("{} {}", d.name, if d.st().writable { "beschreibbar" } else { "nur lesen" })));
         self.event(&format!("Einstellungen gespeichert: {}", parts.join(", ")));
         (200, json!({"ok": true}))
+    }
+
+    /// Module list: load from the source, back to the previous list, automatic update, notice seen.
+    fn moduldaten_aktion(&self, req: &Value) -> Reply {
+        let md = &self.moduldaten;
+        let r = match req["aktion"].as_str() {
+            Some("laden") => {
+                let ev = self.events.clone();
+                md.laden(false, move |t| push_event(&ev, t))
+            }
+            Some("vorher") => md.vorher().inspect(|_| self.event("Moduldaten: zurück auf den vorigen Stand")),
+            Some("auto") => {
+                md.set_auto(truthy(req.get("an")));
+                Ok(())
+            }
+            Some("loeschen") => md.loeschen().inspect(|_| self.event("Moduldaten: Liste gelöscht, automatische Aktualisierung aus")),
+            Some("gesehen") => {
+                md.gesehen();
+                Ok(())
+            }
+            _ => Err("Unbekannte Aktion.".into()),
+        };
+        match r {
+            Ok(()) => (200, md.status()),
+            Err(e) => err(400, e),
+        }
     }
 
     /// Control actions (POST). Paths as in version 1.x; the add-on comes first.
@@ -464,6 +553,7 @@ impl App {
                 return (200, sw.state());
             }
             "/api/einstellungen" => return self.apply_settings(req),
+            "/api/moduldaten" => return self.moduldaten_aktion(req),
             "/api/netzladung" => {
                 let Some(c) = &self.charge else { return err(400, "Netzladung nicht eingerichtet") };
                 let res = match text(req.get("aktion")).as_str() {

@@ -167,7 +167,10 @@ async function zeigeAnsicht(ereignis) {
   inhalt.replaceChildren();
   inhalt.classList.toggle('dse', ziel === 'datenschutz');
   if (ziel === 'datenschutz') {
-    inhalt.replaceChildren(...auszeichnen(T[`dse_${SPRACHE}`] || T.dse_de));
+    let dse = T[`dse_${SPRACHE}`] || T.dse_de;
+    // Absatz zur Update-Prüfung nur dort, wo sie es gibt (Windows), vor den Rechten
+    if (update.verfuegbar) { const u = T[`dse_update_${SPRACHE}`] || T.dse_update_de, i = dse.lastIndexOf('\n\n**'); dse = i < 0 ? dse + '\n\n' + u : dse.slice(0, i) + '\n\n' + u + dse.slice(i); }
+    inhalt.replaceChildren(...auszeichnen(dse));
   } else if (ansicht === 'text') {
     try { inhalt.replaceChildren(...fliesstext(await invoke('lizenztext', { welcher: ziel }))); } catch { /* außerhalb der App */ }
   }
@@ -284,8 +287,26 @@ async function statistikSchalter() {
   box.addEventListener('change', () => { invoke('statistik_setzen', { an: box.checked }).catch(() => {}); });
 }
 
+let update = { verfuegbar: false };
+// „1.0.0-beta.1“ → „1.0.0 Beta 1“, wie in der Kopfzeile des MBP
+const versionText = (v) => { const [n, z = ''] = String(v || '').split(/-(.*)/); return z ? n + ' ' + z.charAt(0).toUpperCase() + z.slice(1).replace(/\./g, ' ') : n; };
+
+async function updateSchalter() {
+  try { update = (await invoke('update_status')) || update; } catch { return; }
+  const zeile = $('update-zeile'), box = $('updatepruefung'), neu = $('start-neu');
+  zeile.hidden = !update.verfuegbar;
+  box.checked = !!update.an;
+  // Die Adresse steht fest im Programm (Rust), aus dem Netz kommt nur die geprüfte Nummer
+  neu.hidden = !(update.verfuegbar && update.an && update.version);
+  if (!neu.hidden) {
+    const v = versionText(update.version);
+    neu.textContent = text('neu', { version: v }); neu.href = update.url; neu.setAttribute('aria-label', text('neu_aria', { version: v }));
+  }
+}
+
 function infoSetzen() {
-  $('info-version').textContent = produkt.version ? text('app_version', { version: produkt.version }) : '';
+  const v = produkt.version ? text('app_version', { version: versionText(produkt.version) }) : '';
+  $('info-version').textContent = v; $('start-version').textContent = v; $('leiste-version').textContent = v;
   const quelle = $('quellcode');
   quelle.href = text('quell_url', { tag: produkt.quell_tag || '' });
   quelle.rel = 'noopener';
@@ -297,6 +318,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   texteSetzen();
   infoSetzen();
   statistikSchalter();
+  await updateSchalter();
+  $('updatepruefung').addEventListener('change', async (e) => { await invoke('update_setzen', { an: e.target.checked }).catch(() => {}); updateSchalter(); });
   window.addEventListener('hashchange', zeigeAnsicht);
   $('pfeil').setAttribute('aria-label', text('zurueck'));
   $('pfeil').addEventListener('click', pfeilZurueck);

@@ -17,6 +17,7 @@
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
     </button>
     <h1 id="seitentitel" tabindex="-1"></h1>
+    <span id="leiste-version" class="klein leiste-version"></span>
   </header>
 
   <main id="start">
@@ -24,6 +25,8 @@
       <img src="icon.svg" alt="" width="72" height="72">
       <h1 data-text="titel"></h1>
       <p data-text="untertitel"></p>
+      <p id="start-version" class="klein"></p>
+      <p><a id="start-neu" class="neu-link" target="_blank" rel="noopener" hidden></a></p>
     </header>
 
     <form id="formular" autocomplete="off" novalidate>
@@ -65,6 +68,13 @@
           <span class="tgl"><input id="statistik" type="checkbox" role="switch" aria-describedby="statistik-hinweis"><span></span></span>
         </label>
         <p id="statistik-hinweis" class="klein" data-text="statistik_hinweis"></p>
+      </li>
+      <li class="statistik" id="update-zeile" hidden>
+        <label class="schalter" for="updatepruefung">
+          <span data-text="update_schalter"></span>
+          <span class="tgl"><input id="updatepruefung" type="checkbox" role="switch" aria-describedby="update-hinweis"><span></span></span>
+        </label>
+        <p id="update-hinweis" class="klein" data-text="update_hinweis"></p>
       </li>
     </ul>
   </main>

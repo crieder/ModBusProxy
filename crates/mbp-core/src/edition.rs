@@ -52,7 +52,7 @@ fn zaehlen<'a>(names: impl IntoIterator<Item = &'a str>, speicher: &[String]) ->
 pub fn check_systems(n: usize, max: Option<usize>) -> Result<(), String> {
     match max {
         Some(max) if n > max => Err(format!(
-            "{n} Smarthome-Systeme eingetragen, {KUERZEL} erlaubt ohne Freischaltung höchstens {max}."
+            "{n} Smarthome-Systeme eingetragen, {NAME} erlaubt höchstens {max}."
         )),
         _ => Ok(()),
     }
@@ -63,7 +63,7 @@ pub fn check_systems(n: usize, max: Option<usize>) -> Result<(), String> {
 pub fn check_count(n: usize, max: Option<usize>) -> Result<(), String> {
     match max {
         Some(max) if n > max => Err(format!(
-            "{n} Geräte eingetragen, {KUERZEL} erlaubt höchstens {max} (mehrere Speicher im Verbund zählen als eins). Für mehr Geräte wird eine Freischaltung gebraucht."
+            "{n} Geräte eingetragen, {NAME} erlaubt höchstens {max}. Mehrere Speicher im Verbund zählen als eins."
         )),
         _ => Ok(()),
     }

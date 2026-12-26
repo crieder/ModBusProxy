@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-update-setzen"
+description = "Enables the update_setzen command without any pre-configured scope."
+commands.allow = ["update_setzen"]
+
+[[permission]]
+identifier = "deny-update-setzen"
+description = "Denies the update_setzen command without any pre-configured scope."
+commands.deny = ["update_setzen"]

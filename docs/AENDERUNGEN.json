@@ -1,6 +1,6 @@
 [
   {
-    "version": "2.0.0",
+    "version": "2.0.0-beta.1",
     "date": "2026-12-29",
     "new": [
       { "de": ["Neu in Rust", "ein schlankes Programm ohne Laufzeitumgebung, als Container rund 6 MB groß und mit wenigen MB Arbeitsspeicher"],
@@ -15,12 +15,8 @@
         "en": ["Failure handling", "per system pass through, retry or return the last valid value, with outage statistics"] },
       { "de": ["Steuerseite", "Geräte, Systeme, Register mit Erklärung und Ereignisse im Browser, hell und dunkel"],
         "en": ["Control page", "devices, systems, registers with explanations and events in the browser, light and dark"] },
-      { "de": ["Pro: Energie auf einen Blick", "Autarkie, Netz, Produktion, Speicher und Tages-, Monats- und Jahreswerte"],
-        "en": ["Pro: energy at a glance", "self-sufficiency, grid, production, storage and daily, monthly and yearly values"] },
-      { "de": ["Pro: Energiefluss", "frei bearbeitbarer Baum vom Netz bis zu den Verbrauchern, mit Live-Werten"],
-        "en": ["Pro: energy flow", "freely editable tree from the grid to the consumers, with live values"] },
-      { "de": ["Pro: Moduldaten", "PV-Moduldaten selbst laden oder eigene Module anlegen, geprüft und mit Rückfall"],
-        "en": ["Pro: module data", "load PV module data yourself or add your own modules, checked and with fallback"] }
+      { "de": ["Moduldaten", "Liste von PV-Modulen im Programm herunterladen oder als Datei importieren"],
+        "en": ["Module data", "download the list of PV modules in the program or import a file"] }
     ]
   }
 ]

@@ -104,27 +104,118 @@ fn local_host(bind: &str) -> &str {
     }
 }
 
-pub async fn start() -> Result<Server, String> {
+/// Where a failed start comes from; the start error page picks reason, solution and path from it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Ursache {
+    /// more devices than the edition allows
+    Geraete,
+    /// config file is not valid JSON (line, column)
+    Datei(usize, usize),
+    /// another problem in the config file
+    Einstellung,
+    /// outside the config file (port in use, folder not writable …)
+    Sonst,
+}
+
+pub struct StartFehler {
+    pub ursache: Ursache,
+    /// short German reason for the page: never a path or an "os error"
+    pub grund: String,
+    /// original text for the log and the page's details
+    pub text: String,
+}
+
+impl StartFehler {
+    /// The original text is also the reason (German, without path).
+    fn neu(ursache: Ursache, text: impl Into<String>) -> Self {
+        let text = text.into();
+        StartFehler { ursache, grund: text.clone(), text }
+    }
+
+    fn mit_grund(ursache: Ursache, grund: &str, text: impl Into<String>) -> Self {
+        StartFehler { ursache, grund: grund.into(), text: text.into() }
+    }
+}
+
+/// A failed listen: the port is taken (WSAEADDRINUSE 10048 / EADDRINUSE) or something else.
+fn aus_start(text: String) -> StartFehler {
+    let belegt = ["os error 10048", "os error 98", "os error 48"].iter().any(|c| text.contains(c));
+    let grund = if belegt { "Ein benötigter Anschluss (Port) ist schon belegt." } else { "Beim Start ist ein Fehler aufgetreten." };
+    StartFehler::mit_grund(Ursache::Sonst, grund, text)
+}
+
+/// Classifies an error of `Config::load`: serde reports "… at line L column C".
+fn aus_konfig(text: String) -> StartFehler {
+    let pos = text.rfind(" at line ").and_then(|i| {
+        let mut w = text[i + 9..].split_whitespace();
+        let zeile = w.next()?.parse().ok()?;
+        (w.next()? == "column").then_some(())?;
+        Some((zeile, w.next()?.trim_end_matches(|c: char| !c.is_ascii_digit()).parse().ok()?))
+    });
+    match pos {
+        Some((z, s)) if text.starts_with("Konfiguration ungültig") => StartFehler::neu(Ursache::Datei(z, s), text),
+        // the file itself cannot be read ("<path>: <io error>")
+        _ if text.contains("os error") => StartFehler::mit_grund(Ursache::Einstellung, "Die Einstellungsdatei kann nicht gelesen werden.", text),
+        _ => StartFehler::neu(Ursache::Einstellung, text),
+    }
+}
+
+/// The config file `%APPDATA%\MBP\<id>.json`.
+pub fn config_path() -> PathBuf {
+    base_dir().join(format!("{}.json", edition::ID))
+}
+
+pub async fn start() -> Result<Server, StartFehler> {
     let dir = base_dir();
-    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| StartFehler::mit_grund(Ursache::Sonst, "Der Datenordner kann nicht angelegt werden.", format!("{}: {e}", dir.display())))?;
     crate::logfile::init(&log_path());
-    let path = dir.join(format!("{}.json", edition::ID));
+    let path = config_path();
     ensure_config(&dir, &path);
     let shown = path.to_string_lossy().into_owned();
-    let mut cfg = mbp_core::config::Config::load(&shown)?;
+    let mut cfg = mbp_core::config::Config::load(&shown).map_err(aus_konfig)?;
     log::set_max_level(cfg.log_level.parse().unwrap_or(LevelFilter::Info));
     log::info!("{} {} startet ({shown})", edition::NAME, edition::VERSION);
-    let ui_port = cfg.ui_port.ok_or_else(|| format!("{shown}: ui_port fehlt (Steuerseite)"))?;
+    let ui_port = cfg.ui_port.ok_or_else(|| {
+        StartFehler::mit_grund(Ursache::Einstellung, "In der Einstellungsdatei fehlt „ui_port“ (Steuerseite).", format!("{shown}: ui_port fehlt (Steuerseite)"))
+    })?;
     // usage statistics report this installation as the Windows app
     cfg.statistik.art = mbp_core::statistik::Art::Windows;
-    let app = mbp_core::App::new(cfg)?;
+    // App::new only checks the config (device and system limits, names, ports)
+    let app = mbp_core::App::new(cfg).map_err(|e| {
+        let u = if e.contains("Geräte eingetragen") { Ursache::Geraete } else { Ursache::Einstellung };
+        StartFehler::neu(u, e)
+    })?;
     let bind = app.cfg.bind.clone();
+    // All ports first, before anything listens: if a later step failed, the listeners of this attempt
+    // would stay bound and "Erneut versuchen" would then fail on our own ports.
+    let ports = app.devices.iter().map(|d| d.listen).chain([app.cfg.status_port, ui_port]).filter(|p| *p != 0);
+    for p in ports {
+        let a = format!("{bind}:{p}");
+        drop(std::net::TcpListener::bind(&a).map_err(|e| aus_start(format!("{a}: {e}")))?);
+    }
     let started = async {
         app.start().await?;
         mbp_web::serve(app.clone(), format!("{bind}:{}", app.cfg.status_port), false).await?;
         mbp_web::serve(app.clone(), format!("{bind}:{ui_port}"), true).await
     };
-    started.await?;
+    started.await.map_err(aus_start)?;
     let url = format!("http://{}:{ui_port}/", local_host(&bind));
     Ok(Server { app, url })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Ursache, aus_konfig};
+
+    #[test]
+    fn konfig_fehler_einordnen() {
+        let e = aus_konfig("Konfiguration ungültig: expected value at line 1 column 15".into());
+        assert_eq!(e.ursache, Ursache::Datei(1, 15));
+        assert_eq!(aus_konfig("Gerätename A doppelt".into()).ursache, Ursache::Einstellung);
+        let e = aus_konfig("C:\\x\\mbp.json: Zugriff verweigert (os error 5)".into());
+        assert_eq!((e.ursache, e.grund.as_str()), (Ursache::Einstellung, "Die Einstellungsdatei kann nicht gelesen werden."));
+        let e = super::aus_start("http 0.0.0.0:1500: Normalerweise darf jede Socketadresse … (os error 10048)".into());
+        assert!(e.grund.contains("schon belegt") && !e.grund.contains("os error"));
+    }
 }

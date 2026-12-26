@@ -59,6 +59,10 @@ pub struct Config {
     /// Who may operate: CIDR nets or address prefixes (see [`crate::netz`]).
     #[serde(default = "d_admin")]
     pub admin_nets: Vec<String>,
+    /// Own host names of the control page (reverse proxy, own domain), without port. Addresses,
+    /// names without a dot and `.local`, `.lan`, `.internal`, `.home.arpa`, `.fritz.box` count as own anyway.
+    #[serde(default)]
+    pub allowed_hosts: Vec<String>,
     /// Usage statistics: kind of installation and endpoint, set in code by the
     /// embedding program (desktop app: `Art::Windows`), never read from the file.
     #[serde(skip)]

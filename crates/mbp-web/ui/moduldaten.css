@@ -1,0 +1,67 @@
+/* Karte „Moduldaten“ und Import-Dialog (alle Ausgaben) */
+.mdbar{height:6px;border-radius:3px;background:var(--line-soft);overflow:hidden;margin:12px 0 4px}
+.mdbar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.mdbar.indet i{width:30%;animation:mdind 1.4s ease-in-out infinite}
+@keyframes mdind{0%{margin-left:-30%}100%{margin-left:100%}}
+@media (prefers-reduced-motion:reduce){.mdbar.indet i{animation:none;width:100%;opacity:.5}}
+.mdline{font-size:12px;line-height:16px;margin:8px 0;min-height:16px;overflow-wrap:break-word}
+.mdbtns{margin-top:12px;flex-wrap:wrap}
+.mdauto{border-top:1px solid var(--line-soft);margin-top:16px;padding-top:12px}
+.mdauto .meta{margin:4px 0 0}
+@media (max-width:767px){.mdbtns{flex-direction:column;align-items:stretch}.mdbtns .btn{height:40px;width:100%}}
+#veil.dim{background:rgba(8,13,34,.45)}
+.dropz label{cursor:pointer}
+.dropz .frpick{justify-content:center;flex-wrap:wrap}
+.dropz .frname{font-size:13px}
+.dropz .frpick input[type=file]{width:auto;max-width:140px;flex:none;font:400 13px/16px var(--font);color:transparent;border:0;padding:0;background:none;margin:0}
+.dropz .frpick input[type=file]::file-selector-button{height:var(--h);padding:0 14px;margin:0;border-radius:8px;border:1px solid var(--ctl-border);background:var(--surface);color:var(--text-strong);font:600 13px/16px var(--font);cursor:pointer}
+.dropz{display:flex;flex-direction:column;align-items:center;gap:4px;padding:20px;border:2px dashed var(--ctl-border);border-radius:10px;cursor:pointer;text-align:center;margin:12px 0}
+.dropz.over{border-color:var(--accent);background:var(--accent-soft)}
+.dropz span{font-size:12px;color:var(--text-muted)}
+.pill.nodot::before{display:none}
+#moduldaten .frei{margin-top:12px}
+/* Suche, Quellenhinweis, Liste löschen, Dialog vor dem ersten Einschalten */
+.mdsrc{max-width:640px;margin:12px 0 0;padding:12px 16px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;font-size:13px;line-height:20px;color:var(--text)}
+.mdsrc p{margin:0 0 6px}
+.mdsrc p:last-child{margin-bottom:0}
+.mdsrc a{color:var(--accent);overflow-wrap:anywhere}
+.mdsrc .stand{font-weight:600;color:var(--text-strong)}
+#moduldaten .hint{max-width:640px}
+.mdauto .meta{max-width:72ch}
+.mdbtns .btn{white-space:nowrap}
+.mdbtns .mddel{margin-left:auto}
+#pop.mddlg{width:min(480px,calc(100vw - 24px));display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}
+.mddlg .mdtext{margin-top:6px;overflow:auto;min-height:0;font-size:13px;line-height:20px;color:var(--text)}
+.mddlg .mdtext p{margin:0 0 8px}
+.mddlg .mdtext a{color:var(--accent);overflow-wrap:anywhere}
+.mddlg .acts{flex:none}
+@media (max-width:767px){#pop.mddlg{width:auto}.mdbtns .mddel{margin:8px 0 0}.mdbtns .btn{justify-content:center}.mddlg .acts .btn{height:40px}}
+/* Suche */
+.mdsuche{margin:16px 0 0;max-width:640px}
+.mdsuche input{max-width:none;width:100%}
+.mdres{margin:8px 0 0;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.mdres:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mdres table{font-size:13px;line-height:20px;font-weight:400;color:var(--text)}
+.mdres th{position:sticky;top:0;z-index:2;box-shadow:0 1px 0 var(--line)}
+.mdres td{height:36px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.mdres td:first-child,.mdres th:first-child{position:static}
+.mdres th:first-child{position:sticky}
+.mdres tr:first-child td{border-top:0}
+.mdres .r{white-space:nowrap}
+.mdres .t{color:var(--text-strong);font-weight:600}
+@media (max-width:767px){
+.mdres{max-height:360px}
+.mdres table,.mdres tbody{display:block}.mdres thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.mdres tr{display:flex;flex-wrap:wrap;gap:0 10px;padding:8px 12px;border-top:1px solid var(--line-soft)}.mdres tr:first-child{border-top:0}
+.mdres td{display:block;height:auto;padding:0;border:0;background:none!important}
+.mdres .h{flex:0 0 100%;font-size:12px;line-height:16px;color:var(--text-muted)}.mdres .t{flex:0 0 100%}
+.mdres .r{font-size:12px;line-height:16px}.mdres .r[data-l]::before{content:attr(data-l) " ";color:var(--text-muted)}
+.mdres .leer{display:none}
+}
+@media (max-width:359px){.mdbtns .btn{padding:0 4px}}
+/* Datenliste: eigenes Raster der Karte */
+#moduldaten .frei{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;font-size:13px;line-height:20px}
+#moduldaten .frei dt{color:var(--text-muted)}
+#moduldaten .frei dd{margin:0;color:var(--text-strong)}
+/* leere Meldezeile: bleibt für Vorleseprogramme, nimmt keinen Platz */
+.mdline.vh{position:absolute;width:1px;height:1px;min-height:0;margin:0;overflow:hidden;clip-path:inset(50%)}

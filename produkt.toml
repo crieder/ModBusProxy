@@ -1,1 +1,1 @@
-produkt = { name = "ModBusProxy", kuerzel = "MBP", id = "mbp", untertitel = "ModBusProxy", pro_kuerzel = "MBPP", pro_url = "" }
+produkt = { name = "ModBusProxy", kuerzel = "MBP", id = "mbp", untertitel = "ModBusProxy", pro_kuerzel = "Pro", pro_url = "" }

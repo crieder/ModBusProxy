@@ -125,3 +125,10 @@ details>.dc{padding:12px 0 4px 20px}
 .foot .in{max-width:1440px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:8px}
 .foot .in .right{margin-left:auto;display:flex;gap:8px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* Gedrückt-Zustand aller Knöpfe */
+:root{--press-primary:#42329a;--on-press-primary:#fff;--press-neutral:#d3d5da;--press-danger:#a8283f;--on-press-danger:#fff;--press-danger-fill:#8a2335;--press-shadow:inset 0 2px 4px rgba(0,0,0,.35)}
+[data-theme="dark"]{--press-primary:#5b45d6;--on-press-primary:#fff;--press-neutral:#464e69;--press-danger:#fb8091;--on-press-danger:#0d1430;--press-danger-fill:#ce6977;--press-shadow:inset 0 2px 4px rgba(0,0,0,.5)}
+.btn:not([disabled],[aria-disabled="true"]):active{background:var(--press-neutral);box-shadow:var(--press-shadow);filter:none;transition:none}
+.btn.pri:not([disabled],[aria-disabled="true"]):active{background:var(--press-primary);border-color:var(--press-primary);color:var(--on-press-primary);filter:none}
+.btn.dangero:not([disabled],[aria-disabled="true"]):active{background:var(--press-danger);color:var(--on-press-danger)}
+.btn.danger:not([disabled],[aria-disabled="true"]):active{background:var(--press-danger-fill);border-color:var(--press-danger-fill);filter:none}

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ModBusProxy Client",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "identifier": "at.foryou.solutions.mbpc",
   "build": {
     "frontendDist": "../ui"
@@ -22,6 +22,7 @@
       "icons/icon.png",
       "icons/icon.ico"
     ],
+    "publisher": "Software.Solutions.ForYou.at",
     "copyright": "(c) 2026 Software.Solutions.ForYou.at",
     "android": {
       "minSdkVersion": 24

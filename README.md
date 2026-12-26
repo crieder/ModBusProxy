@@ -19,6 +19,7 @@ Der Quelltext ist offen (PolyForm Shield 1.0.0). Das ist keine Open-Source-Lizen
 - Steuerseite im Browser (in der Beispielkonfiguration Port 1500) mit Status, Einstellungen, Registerübersicht und Export, dazu eine Status-Schnittstelle (`/api/status`).
 - Ausfall-Statistik und Latenz je Gerät, als CSV-Datei je Tag.
 - Demo-Modus mit plausiblen Testwerten und Netzladung von Hand für Speicher.
+- Moduldatenbank: durchsuchbare Liste von PV-Modulen, die Du selbst lädst oder als Datei (CSV, Excel) importierst. Die Moduldatenbank enthält keine Daten der California Energy Commission (CEC). Wer die CEC-Modulliste nutzen möchte, lädt sie im Programm selbst direkt bei der CEC herunter, auf Knopfdruck oder auf Wunsch automatisch. Dafür gelten die Nutzungsbedingungen der CEC.
 
 ### Grenzen der freien Ausgabe
 
@@ -36,9 +37,13 @@ Der Quelltext ist offen (PolyForm Shield 1.0.0). Das ist keine Open-Source-Lizen
 
 Die Vorlage [`docker/compose.yaml`](docker/compose.yaml) nutzt `network_mode: host`, weil MBP die Smarthome-Systeme an ihrer IP-Adresse erkennt. Die Konfiguration wird nur gelesen (`/config`), Einstellungen und Statistik liegen in `/data`.
 
+Bedienen darf nur, wer aus einem erlaubten Netz kommt. Zusätzlich lehnt MBP Bedienungen ab, die eine fremde Webseite im Browser auslöst. Als eigene Adresse gelten IP-Adressen, Namen ohne Punkt und Namen auf `.local`, `.lan`, `.internal`, `.home.arpa` und `.fritz.box` (z. B. `nas.fritz.box`). Erreichst Du die Steuerseite über einen Reverse Proxy oder eine eigene Domain, trag den Namen ohne Port in `allowed_hosts` ein, z. B. `"allowed_hosts": ["mbp.example.org"]`. Ist ein Name nicht eingetragen, sagt die Steuerseite beim Schalten, welcher Name fehlt; öffne ModBusProxy dann über die IP-Adresse oder trag den Namen ein. Loxone, ioBroker und Skripte sind davon nicht betroffen.
+
 ### Windows-App
 
 [`apps/mbp-desktop`](apps/mbp-desktop) ist MBP als Windows-Programm. Der Proxy läuft im Programm selbst, die Steuerseite öffnet sich im Fenster, und ein Symbol im Infobereich zeigt den Zustand. Bauen mit tauri-cli 2: `cargo tauri build` im Ordner `apps/mbp-desktop/src-tauri`.
+
+Die Windows-App fragt beim Start und einmal am Tag nur die aktuelle Versionsnummer ab (`/mbp/version.json`, ohne Kennung) und zeigt bei einer neueren Version einen Hinweis mit Link zur Produktseite. Heruntergeladen wird nichts. Abschalten in den Einstellungen („Nach neuen Versionen suchen“) oder mit `MBP_UPDATEPRUEFUNG=aus`. Im Docker-Betrieb fragt MBP nie nach.
 
 ### ModBusProxy Client (MBPC) – Fernsteuerung für Android
 
@@ -93,6 +98,7 @@ The source code is available (PolyForm Shield 1.0.0). This is not an open source
 - Control page in the browser (port 1500 in the sample configuration) with status, settings, register overview and export, plus a status interface (`/api/status`).
 - Failure statistics and latency per device, as one CSV file per day.
 - Demo mode with plausible test values, and manual grid charging for storage systems.
+- Module database: a searchable list of PV modules that you download yourself or import as a file (CSV, Excel). The module database contains no data from the California Energy Commission (CEC). If you want to use the CEC module list, the program downloads it for you directly from the CEC, on request or automatically if you turn that on. The CEC's conditions of use apply.
 
 ### Limits of the free edition
 
@@ -110,9 +116,13 @@ The source code is available (PolyForm Shield 1.0.0). This is not an open source
 
 The template [`docker/compose.yaml`](docker/compose.yaml) uses `network_mode: host` because MBP recognizes the smart home systems by their IP address. The configuration is mounted read-only (`/config`); settings and statistics are kept in `/data`.
 
+Only callers from an allowed network may operate MBP. In addition, MBP refuses actions triggered by a foreign website in the browser. IP addresses, names without a dot and names ending in `.local`, `.lan`, `.internal`, `.home.arpa` and `.fritz.box` (e.g. `nas.fritz.box`) count as its own address. If you reach the control page through a reverse proxy or your own domain, add the name without port to `allowed_hosts`, e.g. `"allowed_hosts": ["mbp.example.org"]`. If a name is not listed, the control page tells you which name is missing when you switch something; open ModBusProxy by its IP address or add the name. Loxone, ioBroker and scripts are not affected.
+
 ### Windows app
 
 [`apps/mbp-desktop`](apps/mbp-desktop) is MBP as a Windows program. The proxy runs inside the program, the control page opens in its window, and an icon in the notification area shows the status. Build with tauri-cli 2: `cargo tauri build` in `apps/mbp-desktop/src-tauri`.
+
+The Windows app fetches only the current version number at startup and once a day (`/mbp/version.json`, no ID) and shows a hint with a link to the product page if a newer version exists. Nothing is downloaded. Turn it off in the settings (“Check for new versions”) or with `MBP_UPDATEPRUEFUNG=aus`. In Docker, MBP never checks.
 
 ### ModBusProxy Client (MBPC) – remote control for Android
 

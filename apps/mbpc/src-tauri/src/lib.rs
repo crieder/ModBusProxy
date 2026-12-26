@@ -7,6 +7,7 @@
 //! LEISTEN_SKRIPT jeder Seite die Farben für Status- und Navigationsleiste (siehe android/MainActivity.kt).
 //! Alle Texte stehen in ui/texte.js; hier gibt es nur Fehlercodes.
 
+mod neue_version;
 mod statistik;
 
 use serde::Serialize;
@@ -70,6 +71,30 @@ fn statistik_status(s: tauri::State<'_, Arc<statistik::Statistik>>) -> bool {
 #[tauri::command]
 fn statistik_setzen(an: bool, s: tauri::State<'_, Arc<statistik::Statistik>>) {
     s.setzen(an);
+}
+
+/// Hinweis auf eine neue Version: { verfuegbar, an, version, url }; verfuegbar nur unter Windows
+#[tauri::command]
+fn update_status(n: tauri::State<'_, Arc<neue_version::NeueVersion>>) -> Value {
+    n.status()
+}
+
+#[tauri::command]
+fn update_setzen(an: bool, n: tauri::State<'_, Arc<neue_version::NeueVersion>>) {
+    n.setzen(an);
+}
+
+/// Setzt auf jeder Seite die Version des Client, vor dem Laden der Seite; die Kopfzeile des MBP zeigt sie an
+fn versions_skript(version: &str) -> String {
+    format!("window.MBPC_VERSION = {version:?};")
+}
+
+/// Hinweis auf eine neuere Version des Client für die Kopfzeile des MBP; ohne Fund wird er entfernt
+fn neu_skript(n: &neue_version::NeueVersion) -> String {
+    match n.gefunden() {
+        Some(v) => format!("window.MBPC_NEU = {{ version: {v:?}, url: {:?} }};", neue_version::PRODUKTSEITE),
+        None => "delete window.MBPC_NEU;".to_string(),
+    }
 }
 
 /// Prüft, ob unter der Adresse ein MBP antwortet. Läuft im Rust-Teil, weil der MBP keine CORS-Kopfzeilen sendet.
@@ -194,18 +219,28 @@ fn status_holen(adresse: &str) -> Result<Value, Fehler> {
 #[cfg(desktop)]
 const ZURUECK_SKRIPT: &str = r#"(function () {
   if (window.top !== window || location.href.indexOf(__START__) === 0) return;
+  var name = /^de\b/i.test(navigator.language || 'de') ? 'Zur\u00fcck zur Verbindung' : 'Back to connection';
   function knopf() {
     if (document.getElementById('mbpc-zurueck')) return;
     var b = document.createElement('button');
     b.id = 'mbpc-zurueck';
     b.type = 'button';
     b.textContent = '\u2190';
-    b.setAttribute('aria-label', '\u2190');
-    b.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483647;width:40px;height:40px;' +
-      'border-radius:20px;border:1px solid rgba(127,127,127,.4);background:rgba(127,127,127,.25);' +
-      'color:inherit;font:20px/1 system-ui,sans-serif;cursor:pointer;opacity:.75';
+    b.setAttribute('aria-label', name);
+    b.title = name;
     b.addEventListener('click', function () { location.href = __START__; });
-    document.body.appendChild(b);
+    // Eigener Platz vorn in der Kopfzeile des MBP; ohne Kopfzeile unten links
+    var leiste = document.querySelector('body > header .hbar');
+    if (leiste) {
+      b.style.cssText = 'flex:none;width:32px;height:32px;border-radius:16px;border:1px solid rgba(255,255,255,.35);' +
+        'background:transparent;color:inherit;font:18px/1 system-ui,sans-serif;cursor:pointer';
+      leiste.insertBefore(b, leiste.firstChild);
+    } else {
+      b.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483647;width:40px;height:40px;' +
+        'border-radius:20px;border:1px solid rgba(127,127,127,.4);background:rgba(127,127,127,.25);' +
+        'color:inherit;font:20px/1 system-ui,sans-serif;cursor:pointer;opacity:.75';
+      document.body.appendChild(b);
+    }
   }
   if (document.body) knopf(); else document.addEventListener('DOMContentLoaded', knopf);
 })();"#;
@@ -239,24 +274,36 @@ const START_URL: &str = "tauri://localhost/";
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![produkt, pruefen, lizenztext, statistik_status, statistik_setzen])
+        .invoke_handler(tauri::generate_handler![produkt, pruefen, lizenztext, statistik_status, statistik_setzen, update_status, update_setzen])
         .setup(|app| {
             let datei = app.path().app_data_dir().ok().map(|d| d.join("statistik.json"));
             let version = produkt()["version"].as_str().unwrap_or_default().to_string();
-            let s = statistik::Statistik::laden(datei, version);
+            let s = statistik::Statistik::laden(datei, version.clone());
             s.starten();
             app.manage(s);
+            let n = neue_version::NeueVersion::laden(app.path().app_data_dir().ok().map(|d| d.join("updatepruefung.json")), version.clone());
+            // Ändert sich der Fund, gleich im offenen Fenster nachziehen: Startseite und verbundene MBP-Seite
+            let griff = app.handle().clone();
+            let schwach = Arc::downgrade(&n);
+            n.bei_aenderung(move || {
+                let (Some(n), Some(w)) = (schwach.upgrade(), griff.get_webview_window("main")) else { return };
+                let _ = w.eval(format!("{} if (typeof updateSchalter === 'function') updateSchalter();", neu_skript(&n)));
+            });
+            n.starten();
+            app.manage(Arc::clone(&n));
             let fenster = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
-                .on_page_load(|w, p| {
+                .initialization_script(versions_skript(&version))
+                .on_page_load(move |w, p| {
                     if p.event() == tauri::webview::PageLoadEvent::Finished {
                         let _ = w.eval(LEISTEN_SKRIPT);
+                        let _ = w.eval(neu_skript(&n));
                     }
                 });
             #[cfg(desktop)]
             let fenster = {
                 let name = produkt()["name"].as_str().unwrap_or("ModBusProxy Client").to_string();
                 let skript = ZURUECK_SKRIPT.replace("__START__", &format!("{START_URL:?}"));
-                fenster.title(name).inner_size(1100.0, 760.0).initialization_script(&skript)
+                fenster.title(format!("{name} {}", neue_version::anzeige(&version))).inner_size(1100.0, 760.0).initialization_script(&skript)
             };
             fenster.build()?;
             Ok(())
