@@ -6,7 +6,7 @@
 
 ## Deutsch
 
-MBP ist ein Modbus-TCP-Proxy für Smarthome-Systeme. Er hält je Gerät (Wechselrichter, Speicher, Zähler) genau eine dauerhafte Verbindung und lässt beliebig viele Clients darüber lesen und schreiben. Mehrere Smarthome-Systeme können so dasselbe Gerät abfragen, ohne sich gegenseitig zu stören.
+MBP ist ein Modbus-TCP-Proxy für Smarthome-Systeme. Er hält je Gerät (Wechselrichter, Speicher, Zähler) genau eine dauerhafte Verbindung und lässt bis zu drei Smarthome-Systeme darüber lesen und schreiben. Sie können so dasselbe Gerät abfragen, ohne sich gegenseitig zu stören.
 
 Der Quelltext ist offen (PolyForm Shield 1.0.0). Das ist keine Open-Source-Lizenz, siehe [Lizenzen](#lizenzen).
 
@@ -85,7 +85,7 @@ Dateien: [LICENSE](LICENSE), [apps/mbpc/LICENSE](apps/mbpc/LICENSE), [LOGO-LICEN
 
 ## English
 
-MBP is a Modbus TCP proxy for smart home systems. It keeps exactly one persistent connection per device (inverter, storage, meter) and lets any number of clients read and write through it. Several smart home systems can poll the same device without getting in each other's way.
+MBP is a Modbus TCP proxy for smart home systems. It keeps exactly one persistent connection per device (inverter, storage, meter) and lets up to three smart home systems read and write through it. They can poll the same device without getting in each other's way.
 
 The source code is available (PolyForm Shield 1.0.0). This is not an open source license, see [Licenses](#licenses).
 
