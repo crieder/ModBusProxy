@@ -100,7 +100,7 @@ header::after{content:"";display:block;height:3px;background:var(--lamellen)}
 .seg.big button{height:36px;min-width:96px;font-size:13px}
 .seg button.on.a-ein{background:var(--ok-solid);color:var(--on-solid)}.seg button.on.a-aus{background:var(--off-solid);color:var(--on-solid)}.seg button.on.a-pause{background:var(--warn-solid);color:var(--on-solid)}
 /* Latenz-Verlauf */
-.spark{position:relative;height:120px;margin-top:12px;padding-left:34px}
+.spark{position:relative;height:120px;margin-top:12px;padding-left:56px}
 .spark svg{display:block;width:100%;height:120px}
 .spark .ln,.spark .ax,.spark .thr{vector-effect:non-scaling-stroke}
 .spark .ln{fill:none;stroke:var(--accent);stroke-width:1.5}.spark .ar{fill:var(--accent-soft)}.spark .ax{stroke:var(--line-soft)}.spark .thr{stroke:var(--warn-solid);stroke-dasharray:4 4}

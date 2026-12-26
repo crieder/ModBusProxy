@@ -36,7 +36,7 @@ const NAV = [["Übersicht", "/", "home"], ["Geräte", "/geraete", "dev"], ["Syst
 const FB = [["durchreichen", "Fehler melden"], ["letzter:30", "letzter Wert ≤ 30 s"], ["letzter:60", "letzter Wert ≤ 60 s"], ["letzter:300", "letzter Wert ≤ 5 min"], ["wiederholen:2", "2× wiederholen"], ["wiederholen:3", "3× wiederholen"]];
 const MODES = [["normal", "Normal"], ["getrennt", "Getrennt"], ["demo", "Demo"]];
 
-let S = null, lastOk = null, offline = false, firstLoad = true, hist = {}, regQuery = "", pauseMin = 60, statFilter = "alle", popBusy = false;
+let S = null, lastOk = null, offline = false, firstLoad = true, hist = {}, regQuery = "", pauseMin = 60, pauseSet = null, statFilter = "alle", popBusy = false;
 const dirtyCards = new Set();
 const path = location.pathname.replace(/\/+$/, "") || "/";
 const seg = path.split("/").filter(Boolean);
@@ -149,6 +149,8 @@ function devState(d) {
   if (Object.values(d.modes || {}).includes("demo")) return ["demo", "Demo"];
   return ["ok", "verbunden"];
 }
+/** Pause aus dieser Seite: merkt sich Dauer und Endzeit, damit nur dann ein Dauer-Chip markiert ist (nach Neuladen oder fremder Pause keiner) */
+const pauseBis = () => { const bis = Math.round(Date.now() / 1000 + pauseMin * 60); pauseSet = { m: pauseMin, bis }; return { stellung: "pause", bis }; };
 const restMin = () => S.schalter.bis ? Math.max(0, Math.round((S.schalter.bis - Date.now() / 1000) / 60)) : 0;
 function autoState() {
   const w = S.schalter.wirksam;
@@ -449,16 +451,18 @@ function pStats() {
 function spark(d) {
   const v = hist[d.id] || [];
   if (v.length < 2) return '<div class="empty"><p>Der Verlauf entsteht, solange die Seite offen ist.</p></div>';
-  const vals = v.map((x) => x[1]), W = 600, H = 120, top = Math.max(LAT_WARN * 1.15, ...vals), x = (i) => W * i / (v.length - 1), y = (val) => H - 18 - (H - 26) * val / top;
+  const vals = v.map((x) => x[1]), W = 600, H = 120, mx = Math.max(...vals), thr = mx >= 250,
+    // unter 250 ms endet die Achse bei 50, 100, 150, 200 oder 250 ms, damit wenige ms Schwankung nicht wie ein Problem aussehen; Schwellenlinie erst ab 250 ms
+    top = thr ? Math.max(LAT_WARN * 1.15, mx) : [50, 100, 150, 200, 250].find((s) => s >= mx), x = (i) => W * i / (v.length - 1), y = (val) => H - 18 - (H - 26) * val / top;
   const pts = vals.map((val, i) => x(i).toFixed(1) + "," + y(val).toFixed(1)).join(" ");
-  const mean = vals.reduce((a, b) => a + b, 0) / vals.length, mx = Math.max(...vals), mins = Math.max(1, Math.round((v[v.length - 1][0] - v[0][0]) / 60));
+  const mean = vals.reduce((a, b) => a + b, 0) / vals.length, mins = Math.max(1, Math.round((v[v.length - 1][0] - v[0][0]) / 60));
   const label = "Antwortzeit " + d.title + ", letzte " + mins + " min: Mittel " + nf(mean, 1) + " ms, höchstens " + nf(mx, 1) + " ms";
   const tab = v.slice(-20).reverse().map(([t, val]) => '<tr><td class="mono">' + new Date(t * 1000).toLocaleTimeString("de-AT") + '</td><td class="r">' + nf(val, 1) + NNBSP + "ms</td></tr>").join("");
   // Grafik waagrecht gedehnt, Achsentext als HTML darüber, damit die Schrift nie verzerrt
   const ty = (px) => ' style="top:' + px.toFixed(1) + 'px"';
   return '<div class="spark" role="img" aria-label="' + esc(label) + '"><svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" aria-hidden="true"><line class="ax" x1="0" y1="' + (H - 18) + '" x2="' + W + '" y2="' + (H - 18) + '"/>' +
-    '<line class="thr" x1="0" x2="' + W + '" y1="' + y(LAT_WARN) + '" y2="' + y(LAT_WARN) + '"/><polygon class="ar" points="0,' + (H - 18) + " " + pts + " " + x(v.length - 1) + "," + (H - 18) + '"/><polyline class="ln" points="' + pts + '"/></svg>' +
-    '<span class="sy"' + ty(0) + ">" + nf(top) + '</span><span class="sy"' + ty(H - 26) + '>0</span><span class="sx"' + ty(y(LAT_WARN) - 18) + ">Schwelle " + nf(LAT_WARN) + NNBSP + 'ms</span><span class="sx"' + ty(H - 16) + ">jetzt</span></div>" +
+    (thr ? '<line class="thr" x1="0" x2="' + W + '" y1="' + y(LAT_WARN) + '" y2="' + y(LAT_WARN) + '"/>' : "") + '<polygon class="ar" points="0,' + (H - 18) + " " + pts + " " + x(v.length - 1) + "," + (H - 18) + '"/><polyline class="ln" points="' + pts + '"/></svg>' +
+    '<span class="sy"' + ty(0) + ">" + nf(top) + NNBSP + 'ms</span><span class="sy"' + ty(H - 26) + '>0' + NNBSP + 'ms</span>' + (thr ? '<span class="sx"' + ty(y(LAT_WARN) - 18) + ">Schwelle " + nf(LAT_WARN) + NNBSP + "ms</span>" : "") + '<span class="sx"' + ty(H - 16) + ">jetzt</span></div>" +
     '<details id="lt-' + d.id + '"><summary>Werte als Tabelle</summary><div class="dc"><div class="tw"><table><thead><tr><th>Zeit</th><th class="r">Median</th></tr></thead><tbody>' + tab + "</tbody></table></div></div></details>";
 }
 function pLatency() {
@@ -468,14 +472,14 @@ function pLatency() {
   return crumbs([["Übersicht", "/"], ["Latenz", "/latenz"]]) + phead("Latenz", "letzte 500 Anfragen je Gerät · Verlauf seit dem Öffnen der Seite") + '<div class="cards">' + card("Alle Geräte", kv) +
     devSorted().map((d) => { const l = d.latency_ms || {}, g = l.gesamt_geraet || {};
       const m = (v, d) => v == null || isNaN(v) ? "–" : nf(v, d) + NNBSP + "ms";
-      return card(nb(d.title), '<div class="meta">Median ' + m(g.median, 1) + " · P95 " + m(g.p95, 1) + " · Warten " + m(l.warten && l.warten.median, 1) + " · Proxy " + (l.zusatz_proxy_ms == null ? "–" : "+" + m(l.zusatz_proxy_ms, 2)) + "</div>" + spark(d)); }).join("") + "</div>";
+      return card(nb(d.title), '<div class="meta">Median ' + m(g.median, 1) + " · P95 " + m(g.p95, 1) + " · Warten " + m(l.warten && l.warten.median, 1) + " · Proxy " + (l.zusatz_proxy_ms == null ? "–" : "+" + m(l.zusatz_proxy_ms, 2)) + " · Warnung ab " + nf(LAT_WARN) + NNBSP + "ms</div>" + spark(d)); }).join("") + "</div>";
 }
 
 function pAuto() {
   document.title = "Automatik · " + P().kuerzel;
   const w = S.schalter.wirksam;
   const segb = (k, t) => '<button class="' + (w === k ? "on a-" + k : "") + '" aria-pressed="' + (w === k) + '" data-sw="' + k + '">' + t + "</button>";
-  const chips = [[15, "15 min"], [60, "1 h"], [240, "4 h"]].map(([m, t]) => '<button class="chip" aria-pressed="' + (pauseMin === m) + '" data-pm="' + m + '">' + t + "</button>").join("");
+  const chips = [[15, "15 min"], [60, "1 h"], [240, "4 h"]].map(([m, t]) => '<button class="chip" aria-pressed="' + (!!pauseSet && pauseSet.m === m && pauseSet.bis === S.schalter.bis) + '" data-pm="' + m + '">' + t + "</button>").join("");
   const expl = w === "ein" ? "Schreibzugriffe aus den Smarthome-Systemen gehen an die Geräte, wenn das System Schreibrecht hat und das Register freigegeben ist." : w === "aus" ? "Alle Schreibzugriffe werden abgewiesen. Lesen läuft weiter." : "Schreibzugriffe sind gesperrt, bis die Pause endet. Lesen läuft weiter.";
   return crumbs([["Übersicht", "/"], ["Automatik", "/automatik"]]) + phead("Automatik", "Schreibzugriffe für alle Geräte") +
     card("Schreibzugriffe", '<div class="row"><div class="seg big" role="group" aria-label="Schreibzugriffe">' + segb("ein", "Ein") + segb("aus", "Aus") + segb("pause", "Pause") + "</div>" +
@@ -654,8 +658,8 @@ content.addEventListener("click", (e) => {
     confirmPop(b, { title: "Modus für " + sys + " ändern?", change: lab2(cur) + " → " + lab2(nw), text: why, ok: lab2(nw), danger: nw !== "normal", back: () => b.parentElement.querySelector('[aria-checked="true"]'), go: () => act("/api/modus", { geraet: d.name, system: sys, modus: nw }) });
   }
   if (b.dataset.nl) chargeClick(b, d);
-  if (b.dataset.sw) act("/schalter", b.dataset.sw === "pause" ? { stellung: "pause", bis: Date.now() / 1000 + pauseMin * 60 } : { stellung: b.dataset.sw });
-  if (b.dataset.pm) { pauseMin = +b.dataset.pm; if (S.schalter.wirksam === "pause") act("/schalter", { stellung: "pause", bis: Date.now() / 1000 + pauseMin * 60 }); else render(); }
+  if (b.dataset.sw) act("/schalter", b.dataset.sw === "pause" ? pauseBis() : { stellung: b.dataset.sw });
+  if (b.dataset.pm) { pauseMin = +b.dataset.pm; if (S.schalter.wirksam === "pause") act("/schalter", pauseBis()); else render(); }
   if (b.dataset.sf) { statFilter = b.dataset.sf; render(); }
   if (b.dataset.so) { // aufklappen; der Fokus bleibt auf dem Taster desselben Geräts
     const n = b.dataset.so; statOpen.has(n) ? statOpen.delete(n) : statOpen.add(n); render();
