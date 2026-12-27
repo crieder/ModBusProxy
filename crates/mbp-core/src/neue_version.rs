@@ -9,6 +9,11 @@ use std::time::Duration;
 
 /// Environment variable; "aus", "0", "false", "off" switch the check off (tests).
 pub const ENV: &str = "MBP_UPDATEPRUEFUNG";
+
+/// Environment value "aus", "0", "false" or "off" switches the version check off.
+pub fn env_aus(wert: Option<&str>) -> bool {
+    wert.is_some_and(|w| ["aus", "0", "false", "off"].contains(&w.trim().to_ascii_lowercase().as_str()))
+}
 pub const QUELLE: &str = "https://software.solutions.foryou.at/mbp/version.json";
 /// Product page the hint links to; never taken from the file.
 pub const PRODUKTSEITE: &str = "https://software.solutions.foryou.at/modbusproxy/";

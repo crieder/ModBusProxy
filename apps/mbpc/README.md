@@ -46,28 +46,13 @@ App-Befehle aufrufen (Capability nur für den lokalen Ursprung).
 
 - Link „Info“ unten auf dem Startbildschirm: Name, Version, Copyright, GPL-Hinweis, Lizenztext (`LICENSE`),
   Quellcode (`https://github.com/crieder/ModBusProxy/tree/<quell_tag>`), Drittlizenzen (`THIRD-PARTY-NOTICES`),
-  Platz für „Datenschutz“ (folgt). `LICENSE` und `THIRD-PARTY-NOTICES` sind in die App eingebettet (Befehl `lizenztext`).
+  Datenschutz und Hinweise (`NOTICE`). `LICENSE`, `THIRD-PARTY-NOTICES` und `NOTICE` sind in die App eingebettet (Befehl `lizenztext`).
 - `THIRD-PARTY-NOTICES` erzeugt `python lizenzen.py` (Rust-Crates aller Android-Ziele aus `cargo tree`/`cargo metadata`,
   Lizenztexte aus `~/.cargo/registry`) plus `android/android-lizenzen.txt`. Nach jeder Änderung an den
   Abhängigkeiten neu erzeugen.
 - Android-Bibliotheken: Der Abschnitt in `android/android-lizenzen.txt` ist vorläufig. Nach `android-init.ps1`
   listet `android/lizenzen.ps1` die echten Gradle-Abhängigkeiten (releaseRuntimeClasspath); dann die Datei abgleichen
   und `lizenzen.py` erneut laufen lassen.
-
-## Nutzungsstatistik
-
-- `src-tauri/src/statistik.rs`: beim Start im Hintergrund und danach alle 3 h `POST
-  https://software.solutions.foryou.at/mbpc/ping/v1/melden` mit `produkt`, `installation` (16 Zufallsbytes hex),
-  `version` (aus `produkt.json`) und `laufzeit_min` (Minuten seit der letzten Meldung in diesem Lauf, 0..20160).
-  Zeitlimit 5 s, Antworten werden nicht ausgewertet.
-- Schalter „Nutzungsstatistik senden“ im Info-Bereich (Standard an). Aus: einmal `…/loeschen`, Kennung verworfen;
-  ohne Netz holt der nächste Start die Löschbitte nach. Wieder an: neue Kennung.
-- Zustand in `<app_data_dir>/statistik.json`, getrennt von den Serveradressen (localStorage).
-- Im Rust-Teil statt per fetch, weil Kennung und Zustand ohnehin in den App-Datenordner gehören und so keine
-  CSP-Ausnahme und keine CORS-Freigabe am Server nötig sind. HTTPS mit ureq 3 + rustls (ring, webpki-roots),
-  ohne OpenSSL und ohne aws-lc (kein cmake für Android).
-- Datenschutzerklärung DE/EN in `ui/texte.js` (`dse_de`, `dse_en`), angezeigt unter „Info › Datenschutz“ in der
-  Sprache der App (`<html lang>`), nicht der Systemsprache.
 
 ## Prüfen und bauen
 

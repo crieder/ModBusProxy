@@ -35,6 +35,7 @@
 .mddlg .mdtext p{margin:0 0 8px}
 .mddlg .mdtext a{color:var(--accent);overflow-wrap:anywhere}
 .mddlg .acts{flex:none}
+.mddlg pre.bsp{margin:0 0 8px;padding:8px 10px;border-radius:6px;background:var(--surface-2,rgba(127,127,127,.12));font-size:12px;line-height:18px;white-space:pre-wrap;overflow-wrap:anywhere}
 @media (max-width:767px){#pop.mddlg{width:auto}.mdbtns .mddel{margin:8px 0 0}.mdbtns .btn{justify-content:center}.mddlg .acts .btn{height:40px}}
 /* Suche */
 .mdsuche{margin:16px 0 0;max-width:640px}
@@ -65,3 +66,7 @@
 #moduldaten .frei dd{margin:0;color:var(--text-strong)}
 /* leere Meldezeile: bleibt für Vorleseprogramme, nimmt keinen Platz */
 .mdline.vh{position:absolute;width:1px;height:1px;min-height:0;margin:0;overflow:hidden;clip-path:inset(50%)}
+/* Hinweis vor der ersten Statistik-Meldung (ein Knopf) und Kennung zum Kopieren */
+/* alle Fenster mit .mddlg stehen in der Mitte, auch wenn das Fenster verkleinert wird, während sie offen sind */
+@media (min-width:768px){#pop.mddlg{left:50%;top:50%;transform:translate(-50%,-50%)}}
+.err-t{color:var(--err-fg)}

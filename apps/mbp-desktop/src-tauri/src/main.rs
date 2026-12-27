@@ -33,6 +33,12 @@ const PRIVACY_PATH: &str = "info#datenschutz";
 const ARG_TRAY: &str = "--tray";
 const WINDOW_SIZE: (f64, f64) = (1280.0, 860.0);
 const WINDOW_MIN: (f64, f64) = (440.0, 420.0);
+/// WebView2 start options for every window. Own options replace Tauri's (wry) default completely, so
+/// its defaults (`--disable-features` list, autoplay) are carried along, one single `--disable-features` (only the last one
+/// counts). No component downloads and no background requests to Microsoft servers; runtime updates
+/// still come from the Windows Edge update service. All windows must use the same options, otherwise
+/// a second window cannot share the WebView2 environment.
+const WEBVIEW_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-component-update --disable-background-networking";
 const INFO_SIZE: (f64, f64) = (440.0, 440.0);
 /// --bg of base.css, light and dark: window background before the page paints
 const BG_LIGHT: Color = Color(0xf4, 0xf6, 0xf9, 0xff);
@@ -63,6 +69,27 @@ fn shared(app: &AppHandle) -> tauri::State<'_, Shared> {
 fn eval(app: &AppHandle, script: &str) {
     if let Some(w) = app.get_webview_window(MAIN) {
         let _ = w.eval(script);
+    }
+}
+
+/// Start window never larger than the work area (without the taskbar) and fully inside it: otherwise
+/// buttons at the bottom sit behind the taskbar on small screens (G241). A maximized window stays as it is.
+fn in_arbeitsbereich(w: &tauri::WebviewWindow) {
+    if w.is_maximized().unwrap_or(false) {
+        return;
+    }
+    let Some(m) = w.current_monitor().ok().flatten().or_else(|| w.primary_monitor().ok().flatten()) else { return };
+    let a = m.work_area();
+    let (Ok(aussen), Ok(innen), Ok(pos)) = (w.outer_size(), w.inner_size(), w.outer_position()) else { return };
+    let (bw, bh) = (aussen.width.min(a.size.width), aussen.height.min(a.size.height));
+    if (bw, bh) != (aussen.width, aussen.height) {
+        let _ = w.set_size(tauri::PhysicalSize::new(innen.width.saturating_sub(aussen.width - bw), innen.height.saturating_sub(aussen.height - bh)));
+    }
+    let max_x = a.position.x + (a.size.width - bw) as i32;
+    let max_y = a.position.y + (a.size.height - bh) as i32;
+    let (x, y) = (pos.x.clamp(a.position.x, max_x), pos.y.clamp(a.position.y, max_y));
+    if (x, y) != (pos.x, pos.y) {
+        let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
     }
 }
 
@@ -202,11 +229,6 @@ pub fn version_anzeige(version: &str) -> String {
     }
 }
 
-/// Window title with the version: "ModBusProxy 2.0.0 Beta 1".
-fn window_title(version: &str) -> String {
-    format!("{} {}", edition::NAME, version_anzeige(version))
-}
-
 /// Quit, asking first while systems are connected to the proxy.
 fn quit(app: &AppHandle) {
     let ask = matches!(&*shared(app).phase.lock().unwrap_or_else(|e| e.into_inner()), Phase::Ready(s) if s.has_clients());
@@ -263,6 +285,7 @@ fn show_info(app: &AppHandle) {
     let Ok(url) = seite::info_url().parse() else { return };
     let h = app.clone();
     let built = WebviewWindowBuilder::new(app, INFO, WebviewUrl::External(url))
+        .additional_browser_args(WEBVIEW_ARGS)
         .title(t("info_titel"))
         .inner_size(INFO_SIZE.0, INFO_SIZE.1)
         .resizable(false)
@@ -387,38 +410,44 @@ fn main() {
         .setup(move |app| {
             let h = app.handle().clone();
             let w = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::External(seite::data_url().parse()?))
-                .title(window_title(edition::VERSION))
+                .additional_browser_args(WEBVIEW_ARGS)
+                .title(edition::NAME)
                 .inner_size(WINDOW_SIZE.0, WINDOW_SIZE.1)
                 .min_inner_size(WINDOW_MIN.0, WINDOW_MIN.1)
+                // marks this window as the server app itself: only here does the control page offer
+                // [Einstellungsdatei öffnen] (the client also runs WebView2 but cannot open the file)
+                .initialization_script("window.__MBP_APP__ = true;")
                 .center()
                 .visible(false)
                 .on_navigation(move |url| {
-                    match url.host_str() {
+                    // only the host decides (seite::ziel); the files opened always come from the program
+                    match seite::ziel(url) {
                         // the loading page is ready: answer with the current state (a start can be over
                         // before the page has loaded, its result would otherwise be lost)
-                        Some(seite::READY_HOST) => {
+                        seite::Ziel::Bereit => {
                             let h = h.clone();
                             tauri::async_runtime::spawn(async move { answer(&h) });
                             false
                         }
-                        Some(seite::RETRY_HOST) => {
+                        seite::Ziel::Erneut => {
                             let h = h.clone();
                             tauri::async_runtime::spawn(async move { retry(&h) });
                             false
                         }
-                        Some(seite::LOG_HOST) => {
+                        seite::Ziel::Protokoll => {
                             open_file(&server::log_path());
                             false
                         }
-                        Some(seite::CONFIG_HOST) => {
+                        seite::Ziel::Einstellungen => {
                             edit_file(&server::config_path());
                             false
                         }
-                        _ => true,
+                        seite::Ziel::Weiter => true,
                     }
                 })
                 .build()?;
             set_background(&w);
+            in_arbeitsbereich(&w);
             tray(app.handle())?;
             if !in_tray {
                 show_main(app.handle());
@@ -443,14 +472,4 @@ fn main() {
                 s.shutdown();
             }
         });
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn fenstertitel() {
-        let name = mbp_core::edition::NAME;
-        assert_eq!(super::window_title("2.0.0-beta.1"), format!("{name} 2.0.0 Beta 1"));
-        assert_eq!(super::window_title("2.0.0"), format!("{name} 2.0.0"));
-    }
 }

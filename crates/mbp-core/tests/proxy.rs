@@ -427,18 +427,36 @@ async fn admin_nets_and_usage_statistics_in_settings() {
     assert!(app.admin_erlaubt("127.0.0.1") && !app.admin_erlaubt("192.168.1.5"));
     let st = app.status();
     assert_eq!(st["admin"], json!({"netze": ["127.0.0.1"], "quelle": "datei"}));
-    assert_eq!(st["nutzungsstatistik"], json!({"an": true, "quelle": "einstellung", "einstellung": true, "art": "docker"}));
+    assert_eq!(st["nutzungsstatistik"], json!({"an": true, "art": "docker"}));
     assert_eq!(app.apply_settings(&json!({"admin_nets": ["192.168.1.0/33"]})).0, 400);
-    assert_eq!(app.apply_settings(&json!({"statistik": [1]})).0, 400);
+    // no switch any more: "statistik" in a request changes nothing
     let (code, _) = app.apply_settings(&json!({"admin_nets": "127.0.0.1, 192.168.1.0/24", "statistik": false}));
     assert_eq!(code, 200);
     assert!(app.admin_erlaubt("192.168.1.5") && !app.admin_erlaubt("192.168.2.5"));
-    let app2 = mbp_core::App::new(cfg).unwrap(); // persisted, statistics id kept apart
+    assert_eq!(app.status()["nutzungsstatistik"]["an"], true);
+    assert!(!std::fs::read_to_string(tmp.join("einstellungen.json")).unwrap().contains("\"statistik\""));
+    // the former notice is gone, and so is its route
+    assert_eq!(app.action("/api/statistik/hinweis", &json!({})).await.0, 404);
+    let app2 = mbp_core::App::new(cfg).unwrap(); // persisted
     let st = app2.status();
     assert_eq!(st["admin"], json!({"netze": ["127.0.0.1", "192.168.1.0/24"], "quelle": "einstellung"}));
-    assert_eq!(st["nutzungsstatistik"]["an"], false);
-    let saved = std::fs::read_to_string(tmp.join("einstellungen.json")).unwrap();
-    assert!(saved.contains("\"statistik\": false") && !tmp.join("statistik-kennung").exists());
+    assert_eq!(st["nutzungsstatistik"]["an"], true);
+}
+
+#[tokio::test]
+async fn old_statistics_objection_survives_update() {
+    // the former switch was off: stays an objection, no id, kept when settings are saved
+    let tmp = tmpdir("altwiderspruch");
+    std::fs::create_dir_all(&tmp).unwrap();
+    std::fs::write(tmp.join("einstellungen.json"), r#"{"statistik": false}"#).unwrap();
+    let cfg = app_cfg(&tmp, 2);
+    let app = mbp_core::App::new(cfg.clone()).unwrap();
+    assert_eq!(app.status()["nutzungsstatistik"], json!({"an": false, "art": "docker"}));
+    assert_eq!(app.apply_settings(&json!({"admin_nets": "127.0.0.1", "statistik": true})).0, 200);
+    assert!(std::fs::read_to_string(tmp.join("einstellungen.json")).unwrap().contains("\"statistik\": false"));
+    let app2 = mbp_core::App::new(cfg).unwrap();
+    assert_eq!(app2.status()["nutzungsstatistik"]["an"], false);
+    assert!(!tmp.join("statistik-kennung").exists());
 }
 
 #[tokio::test]

@@ -22,6 +22,31 @@ pub const NOTICES_HOST: &str = "drittlizenzen.invalid";
 /// privacy policy: shown only on the control page (/info#datenschutz), the info window links there
 pub const PRIVACY_HOST: &str = "datenschutz.invalid";
 
+/// What a navigation in the main window means. Only the host counts: path, query and fragment are
+/// ignored, so a page can never pass a file name. [Einstellungsdatei öffnen] always opens
+/// `server::config_path()`, the one file the program itself uses (G240).
+#[derive(Debug, PartialEq, Eq)]
+pub enum Ziel {
+    Bereit,
+    Erneut,
+    Protokoll,
+    Einstellungen,
+    Weiter,
+}
+
+pub fn ziel(url: &tauri::Url) -> Ziel {
+    if !matches!(url.scheme(), "http" | "https") {
+        return Ziel::Weiter;
+    }
+    match url.host_str() {
+        Some(READY_HOST) => Ziel::Bereit,
+        Some(RETRY_HOST) => Ziel::Erneut,
+        Some(LOG_HOST) => Ziel::Protokoll,
+        Some(CONFIG_HOST) => Ziel::Einstellungen,
+        _ => Ziel::Weiter,
+    }
+}
+
 const BASE_CSS: &str = include_str!("../../../../crates/mbp-web/ui/base.css");
 const ICON: &[u8] = include_bytes!("../icons/128x128.png");
 /// Longer paths are shortened in the middle ("C:\Users\…\logs\mbp.log")
@@ -183,6 +208,23 @@ pub fn info_url() -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn einstellungen_oeffnen_nimmt_keinen_pfad_von_der_seite() {
+        use super::{Ziel, ziel};
+        for u in [
+            "http://einstellungen.invalid/",
+            "http://einstellungen.invalid/C:/Windows/win.ini",
+            "http://einstellungen.invalid/?datei=..%5C..%5Cgeheim.txt",
+            "https://einstellungen.invalid/x#C:%5Cboot.ini",
+        ] {
+            assert_eq!(ziel(&u.parse().unwrap()), Ziel::Einstellungen, "{u}");
+        }
+        for u in ["http://127.0.0.1:1500/einstellungen", "http://einstellungen.invalid.example.org/", "file:///C:/Windows/win.ini"] {
+            assert_eq!(ziel(&u.parse().unwrap()), Ziel::Weiter, "{u}");
+        }
+        assert_eq!(ziel(&"http://protokoll.invalid/C:/x".parse().unwrap()), Ziel::Protokoll);
+    }
+
     #[test]
     fn base64_matches_reference() {
         assert_eq!(super::b64(b"Man"), "TWFu");

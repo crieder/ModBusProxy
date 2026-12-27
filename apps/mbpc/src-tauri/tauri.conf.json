@@ -22,6 +22,9 @@
       "icons/icon.png",
       "icons/icon.ico"
     ],
+    "resources": {
+      "../NOTICE": "NOTICE.txt"
+    },
     "publisher": "Software.Solutions.ForYou.at",
     "copyright": "(c) 2026 Software.Solutions.ForYou.at",
     "android": {
@@ -35,6 +38,8 @@
         "languages": ["German", "English"],
         "displayLanguageSelector": false,
         "installerHooks": "windows/hooks.nsh",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
         "customLanguageFiles": {
           "German": "windows/nsis/German.nsh",
           "English": "windows/nsis/English.nsh"

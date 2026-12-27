@@ -10,7 +10,6 @@ header::after{content:"";display:block;height:3px;background:var(--lamellen)}
 .menu:hover{background:#1a2450}
 .brand{display:flex;align-items:center;gap:10px;color:var(--head-fg);text-decoration:none;min-width:0;white-space:nowrap}
 .brand b{font-weight:600;font-size:16px;line-height:24px}
-.brand small{font-weight:400;font-size:13px;color:var(--head-fg-soft)}
 .brand:hover b{text-decoration:underline}
 .hright{margin-left:auto;display:flex;align-items:center;gap:12px}
 .hsep{width:1px;height:20px;background:var(--head-line)}
@@ -115,7 +114,7 @@ header::after{content:"";display:block;height:3px;background:var(--lamellen)}
 /* Breiten */
 @media (max-width:1199px){
  .app{grid-template-columns:var(--rail-w) minmax(0,1fr)}
- .app>.side{padding:12px 10px}
+ .app>.side{padding:12px 10px;z-index:5}
  .app>.side a{width:44px;height:44px;padding:0;justify-content:center}
  .app>.side a span{display:none}
  .app>.side a[aria-current="page"]{box-shadow:inset 0 -3px 0 var(--accent)}
@@ -123,11 +122,12 @@ header::after{content:"";display:block;height:3px;background:var(--lamellen)}
  .app>.side a:is(:hover,:focus-visible):not(.notip)::after{content:attr(data-tip);position:absolute;left:52px;top:50%;transform:translateY(-50%);background:var(--head-bg);color:#fff;padding:4px 8px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;z-index:40}
  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tile--geraete{grid-column:1/-1;grid-row:auto}
 }
+/* Symbolleiste: Beschriftung darf überstehen, solange alle acht Symbole ohne Rollen passen (Kopf 59 + Leiste 409 px); darunter rollt sie wie bisher */
+@media (max-width:1199px) and (min-height:470px){.app>.side{overflow:visible}}
 @media (max-width:767px){
  .app{grid-template-columns:minmax(0,1fr)}.app>.side{display:none}
  .menu{display:inline-flex}
  .hbar{padding:0 12px;gap:8px}
- .brand small{display:none}
  .hpill{padding:0 8px}.hpill .l{display:none}.hpill .s{display:inline}
  .hsep{display:none}
  .content{padding:0 12px 24px}
@@ -269,7 +269,6 @@ dl.info{display:grid;grid-template-columns:140px minmax(0,1fr);gap:8px 16px;marg
 .brand .ver{display:flex;gap:12px;font-size:12px;line-height:16px;color:var(--head-fg-soft);font-variant-numeric:tabular-nums}
 .vbeta{font-style:normal;font-weight:600;color:var(--head-fg);border:1px solid var(--head-seg);border-radius:999px;padding:0 6px;margin-left:2px}
 @media (max-width:999px){
- .brand small{display:none}
  .brand{display:grid;grid-template-columns:24px auto;gap:0 8px;align-items:center}
  .brand svg{grid-row:1/3}
  .brand b{line-height:18px;max-width:none}
@@ -330,3 +329,8 @@ dl.info{display:grid;grid-template-columns:140px minmax(0,1fr);gap:8px 16px;marg
 @media (max-width:374px){.sut th:nth-child(3),.sut td:nth-child(3){display:none}}
 /* Fokusrahmen auf der dunklen Kopfzeile auch im hellen Thema mindestens 3:1 */
 header :focus-visible{outline-color:#9a86ff}
+/* Info › Hinweise (NOTICE) */
+.hinw { margin-top: 12px; }
+.hinw > summary { list-style: none; display: inline-flex; }
+.hinw > summary::-webkit-details-marker { display: none; }
+.notice { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 var(--mono, ui-monospace, monospace); max-height: 60vh; overflow: auto; }

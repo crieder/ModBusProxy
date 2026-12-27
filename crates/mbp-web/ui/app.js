@@ -46,7 +46,7 @@ const pro = () => !!P().pro;
 const X = { strip: null, frei: false, warn: [], tiles: [], devTabs: [], cards: [], pages: [], loaded: [], rendered: [], dirty: [], click: [], button: [], change: [], input: [] };
 
 // ---- Theme (mbp.theme: auto | hell | dunkel) -------------------------------------------
-const THEMES = [["hell", "Hell"], ["dunkel", "Dunkel"], ["auto", "Wie das System"]];
+const THEMES = [["hell", "Hell"], ["dunkel", "Dunkel"], ["auto", "Wie System"]];
 function themeGet() { const v = localStorage.getItem("mbp.theme"); return v === "dark" ? "dunkel" : v === "light" ? "hell" : ["auto", "hell", "dunkel"].includes(v) ? v : "auto"; }
 function themeSet(v) { localStorage.setItem("mbp.theme", v); themeApply(); }
 function themeApply() {
@@ -129,7 +129,7 @@ const devById = (id) => S.devices.find((d) => d.id === id);
 /** Darf dieser Rechner bedienen? (admin_erlaubt aus /api/status) */
 const ro = () => !!S && S.admin_erlaubt === false;
 const ADM = () => (S && S.admin) || { netze: [], quelle: "datei" };
-const NST = () => (S && S.nutzungsstatistik) || { an: false, quelle: "einstellung", einstellung: false };
+const NST = () => (S && S.nutzungsstatistik) || { an: false, art: "" };
 const NV = () => (S && S.neue_version) || { verfuegbar: false, an: false };
 /** Units der Registerliste, die häufigste zuerst. */
 const devUnits = (d) => { const n = {}; for (const r of d.registers || []) n[r.unit] = (n[r.unit] || 0) + 1; return Object.keys(n).sort((a, b) => n[b] - n[a] || a - b); };
@@ -217,9 +217,9 @@ const tile = (href, ic, title, val, txt, pl) => '<a class="tile" href="' + href 
   '</div><div class="tbody"><div class="tval"><b' + (val === "–" ? ' class="na"' : "") + ">" + val + "</b><span>" + txt + "</span></div>" + (pl || "") + "</div></a>";
 
 function pHome() {
-  document.title = P().kuerzel;
+  document.title = P().name;
   const miss = S.devices.filter((d) => d.enabled && !d.connected).length;
-  const list = '<ul class="dlist">' + devSorted().map((d) => '<li><span class="dot ' + devState(d)[0] + '"></span><b>' + nb(d.title) + "</b>" + (isMaster(d) ? nlPill() : "") + '<span class="ms">' + unit(ms(d), "ms", 1) + "</span></li>").join("") + "</ul>";
+  const list = S.devices.length ? '<ul class="dlist">' + devSorted().map((d) => '<li><span class="dot ' + devState(d)[0] + '"></span><b>' + nb(d.title) + "</b>" + (isMaster(d) ? nlPill() : "") + '<span class="ms">' + unit(ms(d), "ms", 1) + "</span></li>").join("") + "</ul>" : '<div class="tbody"><span class="muted">Noch kein Gerät eingerichtet.</span></div>';
   const demo = S.systeme.filter((s) => sysModes(s.name).length).length;
   const t = totals(), L = latAll(), [ac, at, atx] = autoState();
   const hint = !pro() && (X.frei || P().pro_url) && localStorage.getItem("mbp.prohint.streifen") !== "aus" ? '<div class="strip">' + proRow("Netz, Autarkie, Energie und Ladestand auf einen Blick mit " + esc(P().pro_kuerzel),
@@ -251,7 +251,7 @@ function firstBand() {
 }
 
 function pDevices() {
-  document.title = "Geräte · " + P().kuerzel;
+  document.title = "Geräte · " + P().name;
   const rows = devSorted().map((d) => { const [c, t] = devState(d);
     return '<a class="drow" href="/geraete/' + d.id + '"><span class="dot ' + c + '"></span><span class="c-name"><b>' + nb(d.title) + '</b><span class="sub">' + nb(d.name) + " · " + (d.writable ? "beschreibbar" : "nur lesen") + "</span></span>" +
       '<span class="c-ip mono">' + esc(d.target) + '</span><span class="c-pill">' + pill(c, t) + '</span><span class="ms">' + unit(ms(d), "ms", 1) + "</span>" + CHEV + "</a>"; }).join("");
@@ -261,7 +261,7 @@ function pDevices() {
 
 function notFound(what) {
   const dev = what === "Gerät", t = (dev ? "Gerät" : "Seite") + " nicht gefunden";
-  document.title = t + " · " + P().kuerzel;
+  document.title = t + " · " + P().name;
   return crumbs([["Übersicht", "/"]].concat(dev ? [["Geräte", "/geraete"]] : []).concat([["Nicht gefunden", ""]])) +
     phead(t, "Unter dieser Adresse gibt es " + (dev ? "kein Gerät." : "keine Seite.")) + (dev ? '<a class="btn" href="/geraete">Zur Geräteliste</a>' : '<a class="btn" href="/">Zur Übersicht</a>');
 }
@@ -293,7 +293,7 @@ function sysCard(d) {
 }
 
 function pDevice(d) {
-  document.title = d.title + " · " + P().kuerzel;
+  document.title = d.title + " · " + P().name;
   const lat = d.latency_ms || {}, t = devState(d)[1];
   const kv = '<div class="kv"><div' + (d.connected ? "" : ' class="alarm"') + "><b>" + esc(t) + "</b><span>Verbindung</span></div>" +
     "<div><b>" + unit(ms(d), "ms", 1) + "</b><span>Antwortzeit Median</span></div>" +
@@ -349,7 +349,7 @@ function chargeCard(d) {
 }
 
 function pRegisters(d) {
-  document.title = "Register · " + d.title + " · " + P().kuerzel;
+  document.title = "Register · " + d.title + " · " + P().name;
   const q = regQuery.toLowerCase();
   const writable = (r) => (d.write_rules || []).some((w) => (w.unit == null || w.unit === r.unit) && r.addr >= w.address && r.addr < w.address + w.count);
   const rows = (d.registers || []).filter((r) => !q || (r.name + " " + r.text + " " + r.addr).toLowerCase().includes(q)).map((r) =>
@@ -368,7 +368,7 @@ function pRegisters(d) {
 }
 
 function pSystems() {
-  document.title = "Systeme · " + P().kuerzel;
+  document.title = "Systeme · " + P().name;
   const rows = S.systeme.map((s) => {
     const n = S.devices.reduce((a, d) => a + (d.clients || []).filter((c) => c.system === s.name).length, 0), x = sysModes(s.name);
     const links = devSorted().map((d) => '<a href="/geraete/' + d.id + '#systeme">' + nb(d.name) + "</a>").join(" ");
@@ -434,7 +434,7 @@ function statCard() {
 }
 
 function pStats() {
-  document.title = "Statistik · " + P().kuerzel;
+  document.title = "Statistik · " + P().name;
   const t = totals(), st = S.statistik || [];
   const kv = '<div class="kv"><div><b>' + (t.rate == null ? "–" : nf(t.rate)) + "</b><span>Anfragen/min (diese Stunde)</span></div><div" + (t.quote > 5 ? ' class="alarm"' : "") + "><b>" + unit(t.quote, "%", 2) + "</b><span>Fehlerquote heute</span></div>" +
     "<div><b>" + nf(t.req) + "</b><span>Anfragen heute</span></div><div><b>" + nf(st.reduce((s, x) => s + x.abbrueche, 0)) + "</b><span>Verbindungsabbrüche</span></div></div>";
@@ -466,7 +466,7 @@ function spark(d) {
     '<details id="lt-' + d.id + '"><summary>Werte als Tabelle</summary><div class="dc"><div class="tw"><table><thead><tr><th>Zeit</th><th class="r">Median</th></tr></thead><tbody>' + tab + "</tbody></table></div></div></details>";
 }
 function pLatency() {
-  document.title = "Latenz · " + P().kuerzel;
+  document.title = "Latenz · " + P().name;
   const L = latAll();
   const kv = '<div class="kv"><div><b>' + unit(L.mittel, "ms", 1) + "</b><span>Mittel</span></div><div><b>" + unit(L.p95, "ms", 1) + "</b><span>P95</span></div><div><b>" + unit(L.max, "ms", 1) + "</b><span>Max</span></div><div><b>" + unit(L.proxy, "ms", 2) + "</b><span>Zusatz durch den Proxy</span></div></div>";
   return crumbs([["Übersicht", "/"], ["Latenz", "/latenz"]]) + phead("Latenz", "letzte 500 Anfragen je Gerät · Verlauf seit dem Öffnen der Seite") + '<div class="cards">' + card("Alle Geräte", kv) +
@@ -476,7 +476,7 @@ function pLatency() {
 }
 
 function pAuto() {
-  document.title = "Automatik · " + P().kuerzel;
+  document.title = "Automatik · " + P().name;
   const w = S.schalter.wirksam;
   const segb = (k, t) => '<button class="' + (w === k ? "on a-" + k : "") + '" aria-pressed="' + (w === k) + '" data-sw="' + k + '">' + t + "</button>";
   const chips = [[15, "15 min"], [60, "1 h"], [240, "4 h"]].map(([m, t]) => '<button class="chip" aria-pressed="' + (!!pauseSet && pauseSet.m === m && pauseSet.bis === S.schalter.bis) + '" data-pm="' + m + '">' + t + "</button>").join("");
@@ -486,23 +486,24 @@ function pAuto() {
       (w === "pause" ? '<span class="muted">noch ' + restMin() + NNBSP + "min</span>" : "") + "</div>" + (w === "pause" ? '<div class="chips" role="group" aria-label="Dauer der Pause ändern">' + chips + "</div>" : '<p class="meta">Pause dauert ' + (pauseMin < 60 ? pauseMin + NNBSP + "min" : pauseMin / 60 + NNBSP + "h") + ", die Dauer lässt sich während der Pause ändern.</p>") + '<p class="note">' + expl + "</p>");
 }
 
-/** Datenschutz (Abschnitt MBP, wörtlich). [Windows] nur bei nutzungsstatistik.art = windows und eingebauter Update-Prüfung, weitere Abschnitte kommen aus der Erweiterung (X.dse). */
-const DSE_LOKAL = "<p><b>Lokal gespeichert.</b> Geräte, Einstellungen, Schalter, Statistik und Protokoll speichert MBP nur in seinem Datenordner. Im Docker-Container ist das <code>/config</code>, in der Windows-App <code>%APPDATA%\\MBP</code>. MBP verbindet sich mit Deinen Geräten und Smarthome-Systemen nur in Deinem Netz. Der Entwickler erhält diese Daten nicht.</p>", DSE_WIN = "<p><b>Update-Prüfung.</b> Beim Start und danach höchstens einmal am Tag lädt die Windows-App vom Server des Entwicklers software.solutions.foryou.at eine kleine Datei mit der aktuellen Versionsnummer. Dabei sieht der Server Deine IP-Adresse, den Zeitpunkt und die Programmkennung <code>ModBusProxy/&lt;Version&gt;</code>. Eine Kennung der Installation, des Geräts oder des Nutzers wird nicht gesendet, auch sonst nichts. Das Zugriffsprotokoll wird nach ca. 31 Tagen gelöscht. Ist eine neuere Version verfügbar, zeigt die App neben der Versionsanzeige einen Hinweis mit Link zur Produktseite. Die App lädt und installiert dabei nichts.</p><ul><li><i>Rechtsgrundlage:</i> Unser berechtigtes Interesse, Dich auf sichere und aktuelle Versionen hinzuweisen (Art. 6 Abs. 1 lit. f DSGVO).</li><li><i>Abschalten:</i> In den Einstellungen unter „Zugriff“ „Nach neuen Versionen suchen“ ausschalten. Die App fragt dann nicht mehr nach und lässt sich weiter verwenden.</li></ul>", DSE_STAT = "<p><b>Nutzungsstatistik.</b> Beim Start und danach höchstens alle drei Stunden, solange MBP läuft, sendet MBP an software.solutions.foryou.at eine zufällige Kennung dieser Installation, die Programmversion, das Datum, die gerundete Laufzeit, die Installationsart (Docker oder Windows) und die Ausgabe (frei oder Pro). Die Kennung erzeugt MBP nur dafür. Sie ist nicht aus Gerät, Konto oder Benutzername abgeleitet. Namen, Konten, Dateien, Messwerte oder andere Inhalte werden nicht gesendet. Die Nutzungsstatistik gehört zum Programm.</p><ul><li><i>Wozu:</i> Mit möglichst wenigen Daten die Zahl der Installationen und die durchschnittliche Laufzeit kennen und Weiterentwicklung, Wartung und Server danach ausrichten.</li><li><i>Wer:</i> Verantwortlich ist Software.Solutions.ForYou.at, Inhaber Carsten Rieder (siehe Impressum). Server und Hoster sind in Österreich, die Daten bleiben in der EU.</li><li><i>Wie lange:</i> Einträge zu einer Kennung bis zu Deinem Widerspruch, spätestens 12 Monate nach der letzten Übermittlung. Das Zugriffsprotokoll des Servers ca. 31 Tage, Sicherungskopien des Hosters 48 Stunden. Zusammengefasste Zahlen ohne Kennung bewahren wir auf.</li><li><i>Rechtsgrundlage:</i> Unser berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO). Die Daten sind pseudonym, enthalten keine Inhalte, und wir verknüpfen sie mit nichts anderem. Das Statistik-Skript speichert Deine IP-Adresse nicht, sie steht nur im Zugriffsprotokoll des Servers.</li><li><i>Dein Recht:</i> Du kannst jederzeit widersprechen (Art. 21 DSGVO), indem Du in den Einstellungen der Steuerseite „Nutzungsstatistik senden“ ausschaltest. Im Docker-Container geht das auch mit der Umgebungsvariable <code>MBP_STATISTIK=aus</code> (in <code>compose.yaml</code> oder mit <code>docker run -e</code>). MBP sendet dann nichts mehr, bittet den Server, die Daten dieser Installation zu löschen, und löscht die Kennung. Ohne Internetverbindung holt MBP die Löschbitte beim nächsten Start nach. MBP lässt sich danach weiter verwenden.</li></ul>", DSE_RECHTE = "<p><b>Deine Rechte.</b> Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung und Widerspruch sowie das Recht auf Beschwerde bei der Datenschutzbehörde. Kontakt: siehe Impressum auf software.solutions.foryou.at.</p>";
-const DSE_MD = "<p><b>Moduldaten.</b> Wählst Du „Jetzt laden“ oder schaltest Du die automatische Aktualisierung ein, lädt MBP die Modulliste direkt von der California Energy Commission (USA). Dabei sieht deren Server Deine IP-Adresse. Andere Daten sendet MBP dabei nicht. Es gilt die Datenschutzerklärung dieser Stelle. Importierst Du die Datei selbst, geht nichts ins Internet.</p>";
+/** Datenschutz (Abschnitt MBP, wörtlich; die Passage zur Nutzungsstatistik steht nur in NOTICE). [Windows] nur bei nutzungsstatistik.art = windows und eingebauter Update-Prüfung, weitere Abschnitte kommen aus der Erweiterung (X.dse). */
+const DSE_LOKAL = "<p><b>Lokal gespeichert.</b> Geräte, Einstellungen, Schalter, Statistik und Protokoll speichert ModBusProxy nur in seinem Datenordner. Im Docker-Container ist das <code>/config</code>, in der Windows-App <code>%APPDATA%\\MBP</code>. ModBusProxy verbindet sich mit Deinen Geräten und Smarthome-Systemen nur in Deinem Netz. Der Entwickler erhält diese Daten nicht.</p>", DSE_WIN = "<p><b>Update-Prüfung.</b> Beim Start und danach höchstens einmal am Tag lädt die Windows-App vom Server des Entwicklers software.solutions.foryou.at eine kleine Datei mit der aktuellen Versionsnummer. Dabei sieht der Server Deine IP-Adresse, den Zeitpunkt und die Programmkennung <code>ModBusProxy/&lt;Version&gt;</code>. Bei dieser Prüfung wird keine Kennung der Installation, des Geräts oder des Nutzers gesendet. Das Zugriffsprotokoll wird nach ca. 31 Tagen gelöscht. Ist eine neuere Version verfügbar, zeigt die App neben der Versionsanzeige einen Hinweis mit Link zur Produktseite. Die App lädt und installiert dabei nichts.</p><ul><li><i>Rechtsgrundlage:</i> Unser berechtigtes Interesse, Dich auf sichere und aktuelle Versionen hinzuweisen (Art. 6 Abs. 1 lit. f DSGVO).</li><li><i>Abschalten:</i> In den Einstellungen unter „Zugriff“ „Nach neuen Versionen suchen“ ausschalten. Die App fragt dann nicht mehr nach und lässt sich weiter verwenden.</li></ul>", DSE_RECHTE = "<p><b>Deine Rechte.</b> Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung und Widerspruch sowie das Recht auf Beschwerde bei der Datenschutzbehörde. Kontakt: siehe Impressum auf software.solutions.foryou.at.</p>";
+const DSE_MD = "<p><b>Moduldaten.</b> Wählst Du „Modulliste jetzt von der CEC laden“ oder schaltest Du die automatische Aktualisierung ein, lädt ModBusProxy die Modulliste direkt von der California Energy Commission (USA). Dabei sieht deren Server Deine IP-Adresse. Andere Daten sendet ModBusProxy dabei nicht. Es gilt die Datenschutzerklärung dieser Stelle. Importierst Du die Datei selbst, geht nichts ins Internet.</p>";
 // Absatz „Update-Prüfung“ zeigen: Die Windows-App fragt nach neuen Versionen (abschaltbar), Docker fragt nie.
 const UPDATE_PRUEFUNG = true;
 function pInfo() {
-  document.title = "Info · " + P().kuerzel;
+  document.title = "Info · " + P().name;
   const kv = (k, v) => "<dt>" + k + "</dt><dd>" + v + "</dd>";
-  return crumbs([["Übersicht", "/"], ["Info", "/info"]]) + phead("Info", esc(P().name) + " · Version " + esc(P().version)) + '<div class="cards">' +
-    card("Programm", '<dl class="info">' + kv("Name", esc(P().name) + " (" + esc(P().kuerzel) + ")") + kv("Version", esc(P().version)) + kv("Ausgabe", pro() ? "Pro" : "Frei") +
+  return crumbs([["Übersicht", "/"], ["Info", "/info"]]) + phead("Info", esc(P().name) + " · Version " + esc(verTeile(P().version).filter(Boolean).join(" "))) + '<div class="cards">' +
+    card("Programm", '<dl class="info">' + kv("Name", esc(P().name) + " (" + esc(P().kuerzel) + ")") + kv("Version", esc(verTeile(P().version).filter(Boolean).join(" "))) + kv("Ausgabe", pro() ? "Pro" : "Frei") +
       kv("Lizenz", P().lizenz ? esc(P().lizenz) : "Quelltext offen unter PolyForm Shield 1.0.0. Das ist keine Open-Source-Lizenz.") +
-      kv("Drittlizenzen", "Die Lizenzen der verwendeten Bibliotheken stehen in der Datei THIRD-PARTY-NOTICES. Sie liegt dem Programm bei.") + "</dl>") +
-    card("Datenschutz", '<div class="dse">' + DSE_LOKAL + (UPDATE_PRUEFUNG && NST().art === "windows" ? DSE_WIN : "") + DSE_STAT + DSE_MD + (X.dse ? X.dse() : "") + DSE_RECHTE + "</div>", "", ' id="datenschutz"') + "</div>";
+      kv("Drittlizenzen", "Die Lizenzen der verwendeten Bibliotheken stehen in der Datei THIRD-PARTY-NOTICES. Sie liegt dem Programm bei.") + "</dl>" +
+      '<details class="hinw"><summary class="btn">Hinweise</summary><pre class="notice">' + esc(NOTICE_TXT) + "</pre></details>") +
+    card("Datenschutz", '<div class="dse">' + DSE_LOKAL + (UPDATE_PRUEFUNG && NST().art === "windows" ? DSE_WIN : "") + DSE_MD + (X.dse ? X.dse() : "") + DSE_RECHTE + "</div>", "", ' id="datenschutz"') + "</div>";
 }
 
 function pSettings() {
-  document.title = "Einstellungen · " + P().kuerzel;
+  document.title = "Einstellungen · " + P().name;
   const pl = plaetze(), full = pl.voll, smax = S.systeme_max, sfull = smax != null && S.systeme.length >= smax;
   const add = '<button class="btn" id="addbtn"' + (full ? ' aria-disabled="true" aria-describedby="limit"' : "") + '><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>Gerät hinzufügen</button>';
   const hint = full ? '<div id="limit">' + proRow("Alle " + pl.max + " Geräteplätze sind belegt. Mit Pro gibt es keine Grenze.") + "</div>" : "";
@@ -525,12 +526,10 @@ function pSettings() {
     '<div class="foot" id="foot" hidden><div class="in"><span>Ungespeicherte Änderungen</span><div class="right"><button class="btn" id="undo">Verwerfen</button><button class="btn pri" id="save">Speichern</button></div></div></div>';
 }
 function accessCard() {
-  const A = ADM(), env = A.quelle === "umgebung", st = NST(), senv = st.quelle === "umgebung", vor = S.admin_vorschlag;
+  const A = ADM(), env = A.quelle === "umgebung", vor = S.admin_vorschlag;
   const tip = !env && vor && !A.netze.includes(vor) ? '<div class="row"><button class="btn" data-admin="vorschlag"><span>Mein Netz hinzufügen (<span class="mono">' + esc(vor) + "</span>)</span></button></div>" : "";
   return card("Zugriff", '<label class="fld">Wer bedienen darf<input class="mono" id="adm" value="' + esc(A.netze.join(", ")) + '" spellcheck="false"' + (env ? " disabled" : "") + "></label>" +
     '<p class="meta">' + (env ? envNetze(A) : "IP-Adressen oder Netze, mit Komma getrennt, z. B. 192.0.2.0/24. Alle anderen Rechner sehen die Steuerseite nur.") + "</p>" + tip +
-    '<div class="toggles"><label class="tline"><span class="tgl"><input type="checkbox" id="nst"' + (!senv && st.einstellung ? " checked" : "") + (senv ? ' disabled aria-describedby="nst-env"' : "") + "><span></span></span>Nutzungsstatistik senden</label></div>" +
-    '<p class="meta"' + (senv ? ' id="nst-env"' : "") + ">" + (senv ? "Ausgeschaltet über MBP_STATISTIK. " : "") + 'Was gesendet wird, steht unter <a href="/info#datenschutz">Info › Datenschutz</a>.</p>' +
     (NV().verfuegbar ? '<div class="toggles"><label class="tline"><span class="tgl"><input type="checkbox" id="nup"' + (NV().an ? " checked" : "") + '><span></span></span>Nach neuen Versionen suchen</label></div>' +
       '<p class="meta">Fragt beim Start und danach höchstens einmal am Tag nur die aktuelle Versionsnummer ab, ohne Kennung, und zeigt bei einer neuen Version einen Hinweis. Ein Update wird nicht heruntergeladen.</p>' : ""), "", ' id="zugriff"');
 }
@@ -621,6 +620,33 @@ function confirmPop(anchor, o) {
     if (e.key === "Tab") { const f = $$("button", p); const i = f.indexOf(document.activeElement); if (e.shiftKey ? i === 0 : i === f.length - 1) { f[e.shiftKey ? f.length - 1 : 0].focus(); e.preventDefault(); } }
   });
 }
+/** Geräte gibt es noch nicht in der Oberfläche: Fenster mit Pfad, Beispiel und Neustart-Hinweis (G240).
+ *  In der Windows-App öffnet „Einstellungsdatei öffnen“ die Datei (main.rs fängt einstellungen.invalid ab). */
+function geraetHinweis(anchor) {
+  closePop(); popBusy = true;
+  // Knopf nur im Fenster der Server-App selbst (sie setzt __MBP_APP__, der Client nicht) und mit Bedienrecht;
+  // im Client, im Browser und im Docker nur Pfad und Beispiel
+  const win = NST().art === "windows", app = win && !ro() && window.__MBP_APP__ === true;
+  const pfad = win ? "%APPDATA%\\MBP\\mbp.json" : "/config/mbp.json";
+  const bsp = '{\n  "name": "Wechselrichter",\n  "host": "192.0.2.10",\n  "port": 502,\n  "listen": 1501\n}';
+  const veil = document.createElement("div"); veil.id = "veil"; document.body.appendChild(veil);
+  const p = document.createElement("div"); p.id = "pop"; p.className = "mddlg geraete"; p.tabIndex = -1; p.setAttribute("role", "dialog"); p.setAttribute("aria-modal", "true"); p.setAttribute("aria-labelledby", "pop-h");
+  p.innerHTML = '<h3 id="pop-h">Geräte eintragen und entfernen</h3><div class="mdtext"><p>Geräte trägst Du derzeit in der Einstellungsdatei ein, in der Liste <span class="mono">devices</span>:</p>' +
+    '<p class="mono">' + esc(pfad) + "</p>" + (win && !app ? "<p>Die Datei liegt auf dem Rechner, auf dem " + esc(P().name) + " läuft.</p>" : "") + '<pre class="mono bsp">' + esc(bsp) + "</pre>" +
+    '<p>Diesen Eintrag setzt Du zwischen die eckigen Klammern von <span class="mono">devices</span>, mehrere trennst Du mit einem Komma. <span class="mono">host</span> und <span class="mono">port</span> sind die Adresse des Geräts, über den Port <span class="mono">listen</span> erreichen es Deine Systeme.</p>' +
+    "<p>Zum Entfernen löschst Du den Eintrag des Geräts aus dieser Liste. Die Steuerseite kann Geräte noch nicht anlegen oder entfernen.</p>" +
+    "<p>Danach " + esc(P().name) + " neu starten: " + (win ? "über das Symbol in der Taskleiste beenden und wieder starten." : "den Container neu starten.") + "</p></div>" +
+    '<div class="acts">' + (app ? '<button class="btn pri" data-o>Einstellungsdatei öffnen</button>' : "") + '<button class="btn' + (app ? "" : " pri") + '" data-x>Schließen</button></div>';
+  document.body.appendChild(p);
+  const x = p.querySelector("[data-x]"), o = p.querySelector("[data-o]"); (o || x).focus();
+  const zu = () => { closePop(); anchor && anchor.focus(); };
+  veil.onclick = zu; x.onclick = zu;
+  if (o) o.onclick = () => { location.href = "http://einstellungen.invalid/"; };
+  p.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); zu(); }
+    if (e.key === "Tab") { const f = $$("button", p); const i = f.indexOf(document.activeElement); if (i < 0 || (e.shiftKey ? i === 0 : i === f.length - 1)) { f[e.shiftKey ? f.length - 1 : 0].focus(); e.preventDefault(); } }
+  });
+}
 function closePop() { ["#pop", "#veil"].forEach((s) => { const el = $(s); el && el.remove(); }); popBusy = false; }
 
 // ---- Bedienung -----------------------------------------------------------------------------
@@ -666,7 +692,7 @@ content.addEventListener("click", (e) => {
     const f = $$("[data-so]").find((x) => x.dataset.so === n); if (f && document.activeElement !== f) f.focus();
   }
   if (b.id === "hidehint") { localStorage.setItem("mbp.prohint.streifen", "aus"); render(); $("h1").focus(); }
-  if (b.id === "addbtn") toast("Neue Geräte trägt man derzeit in der Konfigurationsdatei ein.");
+  if (b.id === "addbtn") geraetHinweis(b);
   if (b.id === "addsys") { $("#syslist").insertAdjacentHTML("beforeend", sysRow("", "")); markDirty("#systeme"); $("#syslist [data-sys]:last-child input").focus(); }
   if (b.dataset.del != null) {
     const row = b.closest("[data-sys]"), name = row.querySelector('[data-s="name"]').value || "Dieses System";
@@ -751,9 +777,8 @@ async function saveSettings() {
   const body = { geraete };
   if (dirtyCards.has("#systeme")) body.systeme = $$("[data-sys]").map((box) => ({ name: box.querySelector('[data-s="name"]').value.trim(), ips: box.querySelector('[data-s="ips"]').value.split(",").map((x) => x.trim()).filter(Boolean) })).filter((s) => s.name);
   if (dirtyCards.has("#zugriff")) {
-    const a = $("#adm"), n = $("#nst"), norm = (v) => v.split(",").map((x) => x.trim()).filter(Boolean).join(",");
+    const a = $("#adm"), norm = (v) => v.split(",").map((x) => x.trim()).filter(Boolean).join(",");
     if (a && !a.disabled && norm(a.value) !== ADM().netze.join(",")) body.admin_nets = a.value;
-    if (n && !n.disabled && n.checked !== NST().einstellung) body.statistik = n.checked;
     const u = $("#nup"); if (u && u.checked !== NV().an) body.updatepruefung = u.checked;
   }
   try { await api("/api/einstellungen", body); dirtyCards.clear(); $$(".cdot").forEach((x) => x.remove()); toast("Gespeichert."); content.innerHTML = ""; await load(); } catch (err) { toast(err.message, true); }

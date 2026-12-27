@@ -162,6 +162,8 @@ mod ui {
     /// app.js and the script of the add-on in one closure, so both share their helpers.
     pub fn js(app: &App) -> String {
         let mut s = String::from("\"use strict\";\n(function () {\n");
+        // rechtliche Hinweise (NOTICE) für den Knopf „Hinweise“ unter Info
+        s.push_str(&format!("const NOTICE_TXT = {};\n", serde_json::to_string(include_str!("../../../NOTICE")).unwrap_or_default()));
         s.push_str(include_str!("../ui/app.js"));
         s.push_str(include_str!("../ui/moduldaten.js"));
         s.push_str(app.erweiterung().map_or("", |e| e.skript()));
@@ -170,7 +172,7 @@ mod ui {
     }
 
     pub fn html() -> String {
-        HTML.replace("{{titel}}", edition::KUERZEL).replace("{{kurz}}", edition::KUERZEL).replace("{{untertitel}}", edition::UNTERTITEL)
+        HTML.replace("{{titel}}", edition::NAME).replace("{{kurz}}", edition::NAME)
     }
 
     /// Known page paths; anything else gets the page with HTTP 404 (the script shows the not-found state).

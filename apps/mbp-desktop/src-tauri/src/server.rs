@@ -208,6 +208,31 @@ pub async fn start() -> Result<Server, StartFehler> {
 mod tests {
     use super::{Ursache, aus_konfig};
 
+    /// G240: the example shown on the control page, pasted between the brackets of "devices" in the
+    /// first-start template, loads as one device and the app accepts it; two entries without a comma
+    /// end on the start error page as a file error with line and column.
+    #[test]
+    fn beispiel_der_steuerseite_in_leerer_einstellungsdatei() {
+        let js = include_str!("../../../../crates/mbp-web/ui/app.js");
+        let i = js.find("const bsp = '").expect("Beispiel in app.js") + 13;
+        let bsp = js[i..i + js[i..].find("';").expect("Ende des Beispiels")].replace("\\n", "\n");
+        let dir = std::env::temp_dir().join(format!("mbp-beispiel-{}", std::process::id()));
+        let vorlage = super::template(&dir);
+        let mit = vorlage.replace("\"devices\": []", &format!("\"devices\": [\n{bsp}\n]"));
+        assert_ne!(mit, vorlage, "Vorlage enthält \"devices\": []");
+        let mut cfg = mbp_core::config::Config::from_json(&mit).expect("Beispiel lädt");
+        assert_eq!(cfg.devices.len(), 1);
+        let d = &cfg.devices[0];
+        assert_eq!((d.name.as_str(), d.host.as_str(), d.port, d.listen, d.enabled), ("Wechselrichter", "192.0.2.10", 502, 1501, true));
+        cfg.statistik.basis = None;
+        let app = mbp_core::App::new(cfg).expect("App nimmt das Beispiel an");
+        assert_eq!(app.devices.len(), 1);
+        let falsch = vorlage.replace("\"devices\": []", &format!("\"devices\": [\n{bsp}\n{bsp}\n]"));
+        let e = aus_konfig(mbp_core::config::Config::from_json(&falsch).err().expect("ohne Komma ungültig"));
+        assert!(matches!(e.ursache, Ursache::Datei(_, _)), "Startfehlerseite mit Zeile und Spalte");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn konfig_fehler_einordnen() {
         let e = aus_konfig("Konfiguration ungültig: expected value at line 1 column 15".into());

@@ -12,6 +12,9 @@
   --err-fg: #a8283f;
   --err-solid: #c0304a;
   --surface-2: #f7f8fb;
+  --press-primary: #42329a;
+  --on-press-primary: #ffffff;
+  --press-neutral: #d3d5da;
 
   --rand: 24px;
   --oben: 48px;
@@ -42,6 +45,8 @@
     --err-fg: #fb8091;
     --err-solid: #fb8091;
     --surface-2: #16204a;
+    --press-primary: #5b45d6;
+    --press-neutral: #464e69;
   }
 }
 
@@ -220,3 +225,4 @@ a { color: var(--accent); }
 .neu-link { font-size: 13px; font-weight: 600; }
 .neu-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
 .neu-link:active { opacity: .7; }
+#verbinden:not(:disabled):active { background: var(--press-primary); color: var(--on-press-primary); }

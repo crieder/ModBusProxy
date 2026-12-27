@@ -14,7 +14,6 @@ services:
       TZ: Europe/Vienna
       MBP_CONFIG: /config/mbp.json
       # MBP_ADMIN_NETS: "127.0.0.1,192.168.1.0/24"
-      # MBP_STATISTIK: "aus"   # Nutzungsstatistik abschalten
     volumes:
       - ./config:/config:ro
       - ./data:/data

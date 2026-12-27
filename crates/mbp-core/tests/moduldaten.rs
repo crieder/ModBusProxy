@@ -49,6 +49,16 @@ fn skips_cec_notes_before_the_header() {
     assert!(parse(b"Manufacturer model pmax note\nAcme,A1,400\n").is_err());
 }
 
+// Made-up half-cell module: the CEC list gives 18 cells in series and 6 parallel strings, 108 cells in all (G282)
+#[test]
+fn cells_are_series_times_parallel() {
+    let csv = "Manufacturer,Model Number,Description,Nameplate Pmax,Nameplate Voc,N_s,N_p\n\
+Testwerk,TW-380H,380 W 108 Zellen,380,36.6,18,6\n\
+Testwerk,TW-275M,275 W 60 Zellen,275,39.1,60,\n";
+    let (m, _) = parse(csv.as_bytes()).unwrap();
+    assert_eq!((m[0].zellen, m[1].zellen), (Some(108), Some(60)));
+}
+
 #[test]
 fn load_checks_shrink_and_falls_back() {
     let d = tempdir();

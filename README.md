@@ -79,7 +79,7 @@ Fehlermeldungen und Vorschläge sind als Issue willkommen. Für Pull Requests gi
 
 ### Lizenzen
 
-Dieses Repository enthält Teile unter verschiedenen Lizenzen. MBP (alle Dateien außer apps/mbpc) steht unter PolyForm Shield 1.0.0, siehe LICENSE. Das ist keine Open-Source-Lizenz. ModBusProxy Client (apps/mbpc) steht unter der GPL-3.0, siehe apps/mbpc/LICENSE. Name und Logo von MBP und ModBusProxy Client stehen unter keiner dieser Lizenzen, siehe LOGO-LICENSE.txt. Fremde Komponenten: NOTICE und THIRD-PARTY-NOTICES.
+Dieses Repository enthält Teile unter verschiedenen Lizenzen. MBP (alle Dateien außer apps/mbpc) steht unter PolyForm Shield 1.0.0, siehe LICENSE. Das ist keine Open-Source-Lizenz. ModBusProxy Client (apps/mbpc) steht unter der GPL-3.0, siehe apps/mbpc/LICENSE. Name und Logo von MBP und ModBusProxy Client stehen unter keiner dieser Lizenzen, siehe LOGO-LICENSE.txt. Rechtliche Hinweise stehen in NOTICE, fremde Komponenten in THIRD-PARTY-NOTICES.
 
 Dateien: [LICENSE](LICENSE), [apps/mbpc/LICENSE](apps/mbpc/LICENSE), [LOGO-LICENSE.txt](LOGO-LICENSE.txt), [NOTICE](NOTICE), [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES).
 
@@ -157,6 +157,6 @@ Bug reports and suggestions are welcome as issues. Pull requests are subject to 
 
 ### Licenses
 
-This repository contains parts under different licenses. MBP (all files except apps/mbpc) is licensed under PolyForm Shield 1.0.0, see LICENSE. This is not an open source license. ModBusProxy Client (apps/mbpc) is licensed under the GPL-3.0, see apps/mbpc/LICENSE. The MBP and ModBusProxy Client names and logos are not covered by either license, see LOGO-LICENSE.txt. Third-party components: NOTICE and THIRD-PARTY-NOTICES.
+This repository contains parts under different licenses. MBP (all files except apps/mbpc) is licensed under PolyForm Shield 1.0.0, see LICENSE. This is not an open source license. ModBusProxy Client (apps/mbpc) is licensed under the GPL-3.0, see apps/mbpc/LICENSE. The MBP and ModBusProxy Client names and logos are not covered by either license, see LOGO-LICENSE.txt. Legal notices are in NOTICE, third-party components in THIRD-PARTY-NOTICES.
 
 Files: [LICENSE](LICENSE), [apps/mbpc/LICENSE](apps/mbpc/LICENSE), [LOGO-LICENSE.txt](LOGO-LICENSE.txt), [NOTICE](NOTICE), [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES).

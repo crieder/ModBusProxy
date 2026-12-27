@@ -23,6 +23,12 @@ const PRODUKT: &str = include_str!("../../produkt.json");
 
 /// Port, wenn in der Adresse keiner steht (Standard von MBP 1.5.x und 2.0)
 const STANDARD_PORT: u16 = 1500;
+/// WebView2 start options for every window. Own options replace Tauri's (wry) default completely, so
+/// its defaults (`--disable-features` list, autoplay) are carried along, one single `--disable-features` (only the last one
+/// counts). No component downloads and no background requests to Microsoft servers; runtime updates
+/// still come from the Windows Edge update service. All windows must use the same options, otherwise
+/// a second window cannot share the WebView2 environment.
+const WEBVIEW_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-component-update --disable-background-networking";
 /// Gesamtzeit für Verbinden, Anfrage und Antwort
 const ZEITLIMIT: Duration = Duration::from_secs(8);
 /// Obergrenze für die Antwort von /api/status
@@ -59,18 +65,9 @@ fn produkt() -> Value {
 fn lizenztext(welcher: String) -> &'static str {
     match welcher.as_str() {
         "dritte" => include_str!("../../THIRD-PARTY-NOTICES"),
+        "hinweise" => include_str!("../../NOTICE"),
         _ => include_str!("../../LICENSE"),
     }
-}
-
-#[tauri::command]
-fn statistik_status(s: tauri::State<'_, Arc<statistik::Statistik>>) -> bool {
-    s.aktiv()
-}
-
-#[tauri::command]
-fn statistik_setzen(an: bool, s: tauri::State<'_, Arc<statistik::Statistik>>) {
-    s.setzen(an);
 }
 
 /// Hinweis auf eine neue Version: { verfuegbar, an, version, url }; verfuegbar nur unter Windows
@@ -274,7 +271,7 @@ const START_URL: &str = "tauri://localhost/";
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![produkt, pruefen, lizenztext, statistik_status, statistik_setzen, update_status, update_setzen])
+        .invoke_handler(tauri::generate_handler![produkt, pruefen, lizenztext, update_status, update_setzen])
         .setup(|app| {
             let datei = app.path().app_data_dir().ok().map(|d| d.join("statistik.json"));
             let version = produkt()["version"].as_str().unwrap_or_default().to_string();
@@ -292,6 +289,7 @@ pub fn run() {
             n.starten();
             app.manage(Arc::clone(&n));
             let fenster = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
+                .additional_browser_args(WEBVIEW_ARGS)
                 .initialization_script(versions_skript(&version))
                 .on_page_load(move |w, p| {
                     if p.event() == tauri::webview::PageLoadEvent::Finished {
@@ -303,13 +301,37 @@ pub fn run() {
             let fenster = {
                 let name = produkt()["name"].as_str().unwrap_or("ModBusProxy Client").to_string();
                 let skript = ZURUECK_SKRIPT.replace("__START__", &format!("{START_URL:?}"));
-                fenster.title(format!("{name} {}", neue_version::anzeige(&version))).inner_size(1100.0, 760.0).initialization_script(&skript)
+                fenster.title(&name).inner_size(1100.0, 760.0).initialization_script(&skript)
             };
-            fenster.build()?;
+            let _w = fenster.build()?;
+            #[cfg(desktop)]
+            in_arbeitsbereich(&_w);
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("ModBusProxy Client konnte nicht starten");
+}
+
+#[cfg(desktop)]
+/// Start window never larger than the work area (without the taskbar) and fully inside it: otherwise
+/// buttons at the bottom sit behind the taskbar on small screens (G241). A maximized window stays as it is.
+fn in_arbeitsbereich(w: &tauri::WebviewWindow) {
+    if w.is_maximized().unwrap_or(false) {
+        return;
+    }
+    let Some(m) = w.current_monitor().ok().flatten().or_else(|| w.primary_monitor().ok().flatten()) else { return };
+    let a = m.work_area();
+    let (Ok(aussen), Ok(innen), Ok(pos)) = (w.outer_size(), w.inner_size(), w.outer_position()) else { return };
+    let (bw, bh) = (aussen.width.min(a.size.width), aussen.height.min(a.size.height));
+    if (bw, bh) != (aussen.width, aussen.height) {
+        let _ = w.set_size(tauri::PhysicalSize::new(innen.width.saturating_sub(aussen.width - bw), innen.height.saturating_sub(aussen.height - bh)));
+    }
+    let max_x = a.position.x + (a.size.width - bw) as i32;
+    let max_y = a.position.y + (a.size.height - bh) as i32;
+    let (x, y) = (pos.x.clamp(a.position.x, max_x), pos.y.clamp(a.position.y, max_y));
+    if (x, y) != (pos.x, pos.y) {
+        let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
+    }
 }
 
 #[cfg(test)]

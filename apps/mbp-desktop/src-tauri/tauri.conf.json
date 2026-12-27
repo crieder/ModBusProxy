@@ -21,6 +21,7 @@
       "icons/icon.ico"
     ],
     "resources": {
+      "../../../NOTICE": "NOTICE.txt",
       "../THIRD-PARTY-NOTICES": "THIRD-PARTY-NOTICES.txt"
     },
     "publisher":"Software.Solutions.ForYou.at",
@@ -34,6 +35,8 @@
         ],
         "displayLanguageSelector": false,
         "installerHooks": "windows/hooks.nsh",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
         "headerImage": "windows/nsis/mbp-nsis-header-150x57.bmp",
         "sidebarImage": "windows/nsis/mbp-nsis-sidebar-164x314.bmp",
         "customLanguageFiles": {

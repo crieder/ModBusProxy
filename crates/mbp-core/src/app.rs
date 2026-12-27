@@ -126,14 +126,18 @@ impl App {
         let statistik = Arc::new(Statistik::new(
             &data,
             &cfg.statistik,
-            statistik::env_aus(std::env::var(statistik::ENV).ok().as_deref()),
-            saved.get("statistik").and_then(Value::as_bool).unwrap_or(true),
+            // a present but damaged settings file may have held the old objection: it counts as one
+            if saved.is_null() && settings_path.exists() {
+                false
+            } else {
+                saved.get("statistik").and_then(Value::as_bool).unwrap_or(true)
+            },
             statistik::https(),
         ));
         // Windows app only and not in tests (no statistics endpoint there either), switchable off by MBP_UPDATEPRUEFUNG=aus
         let frage = cfg.statistik.art == statistik::Art::Windows
             && cfg.statistik.basis.is_some()
-            && !statistik::env_aus(std::env::var(neue_version::ENV).ok().as_deref());
+            && !neue_version::env_aus(std::env::var(neue_version::ENV).ok().as_deref());
         let neue_version = Arc::new(NeueVersion::new(
             frage.then(|| neue_version::QUELLE.to_string()),
             saved.get("updatepruefung").and_then(Value::as_bool).unwrap_or(true),
@@ -260,7 +264,10 @@ impl App {
     fn save_settings(&self) {
         let items = serde_json::to_value(&self.sys().items).unwrap_or(Value::Null);
         let mut extra = serde_json::Map::new();
-        extra.insert("statistik".into(), json!(self.statistik.einstellung()));
+        // no setting any more; an old "off" is an objection and stays in the file
+        if self.statistik.alter_widerspruch() {
+            extra.insert("statistik".into(), json!(false));
+        }
         extra.insert("updatepruefung".into(), json!(self.neue_version.einstellung()));
         if let Some(n) = &*self.admin_gespeichert.read().unwrap_or_else(|e| e.into_inner()) {
             extra.insert("admin_nets".into(), json!(n));
@@ -307,7 +314,7 @@ impl App {
         }
     }
 
-    /// Usage statistics in its own task: never delays the start, answers are ignored.
+    /// Usage statistics in its own task: never delays the start.
     async fn statistik_lauf(self: Arc<Self>) {
         let mut warte = statistik::ERSTE;
         loop {
@@ -410,12 +417,6 @@ impl App {
                 Err(e) => return err(400, e),
             },
         };
-        let statistik_neu = match req.get("statistik") {
-            None => None,
-            Some(Value::Bool(b)) => Some(*b),
-            Some(v @ (Value::String(_) | Value::Number(_))) => Some(truthy(Some(v)) && !statistik::env_aus(Some(&text(Some(v))))),
-            Some(_) => return err(400, "statistik: true|false"),
-        };
         let pruefung_neu = match req.get("updatepruefung") {
             None => None,
             Some(Value::Bool(b)) => Some(*b),
@@ -469,19 +470,6 @@ impl App {
             self.event(&format!("Admin-Netze → {}", n.join(", ")));
             *self.admin.write().unwrap_or_else(|e| e.into_inner()) = (n.clone(), "einstellung");
             *self.admin_gespeichert.write().unwrap_or_else(|e| e.into_inner()) = Some(n);
-        }
-        if let Some(an) = statistik_neu
-            && self.statistik.setzen(an)
-        {
-            self.event(&format!("Nutzungsstatistik {}", if an { "eingeschaltet" } else { "ausgeschaltet" }));
-            // withdraw at once, not only at the next periodic step
-            if !an
-                && self.statistik.aktiv()
-                && let Ok(h) = tokio::runtime::Handle::try_current()
-            {
-                let s = self.statistik.clone();
-                h.spawn_blocking(move || s.schritt(false));
-            }
         }
         if let Some(an) = pruefung_neu
             && self.neue_version.setzen(an)

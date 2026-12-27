@@ -56,18 +56,6 @@ impl Version {
     }
 }
 
-/// „1.0.0-beta.1“ → „1.0.0 Beta 1“ (Fenstertitel)
-pub fn anzeige(v: &str) -> String {
-    match v.split_once('-') {
-        Some((n, z)) => {
-            let mut c = z.chars();
-            let z: String = c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default();
-            format!("{n} {}", z.replace('.', " "))
-        }
-        None => v.to_string(),
-    }
-}
-
 /// Die Version aus der Datei, wenn sie gültig und neuer als `eigene` ist
 pub fn neuer_als(antwort: &str, eigene: &str) -> Option<String> {
     let v: serde_json::Value = serde_json::from_str(antwort).ok()?;
@@ -197,7 +185,5 @@ mod tests {
         assert_eq!(neuer_als(r#"{"version":"1.0.0-beta.1"}"#, "1.0.0-beta.1"), None);
         assert_eq!(neuer_als(r#"{"version":"javascript:alert(1)"}"#, "1.0.0-beta.1"), None);
         assert_eq!(neuer_als("kein json", "1.0.0-beta.1"), None);
-        assert_eq!(anzeige("1.0.0-beta.1"), "1.0.0 Beta 1");
-        assert_eq!(anzeige("1.0.0"), "1.0.0");
     }
 }

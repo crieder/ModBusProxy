@@ -60,7 +60,7 @@ function vorZeit(ms) {
 
 function varianteText(e) {
   if (!e.variante) return '';
-  const teil = e.version ? text('version', { version: e.version }) : text('variante', { variante: e.variante });
+  const teil = e.version ? text('version', { version: versionText(e.version) }) : text('variante', { variante: e.variante });
   return e.pro ? `${teil} · ${text('pro')}` : teil;
 }
 
@@ -139,13 +139,14 @@ async function verbinden(eingabe) {
   }
 }
 
-/** Ansichten über den Hash, damit die Zurück-Geste sie schließt: '' Start, #info, #lizenz, #dritte, #datenschutz.
+/** Ansichten über den Hash, damit die Zurück-Geste sie schließt: '' Start, #info, #lizenz, #dritte, #datenschutz, #hinweise.
  *  Je Ansicht: Seitentitel (Schlüssel in texte.js) und die Ansicht, zu der der Pfeil führt. */
 const ANSICHTEN = {
   info: { titel: 'info', eltern: '' },
   lizenz: { titel: 'lizenztext', eltern: 'info' },
   dritte: { titel: 'drittlizenzen', eltern: 'info' },
   datenschutz: { titel: 'datenschutz', eltern: 'info' },
+  hinweise: { titel: 'hinweise', eltern: 'info' },
 };
 
 const ansichtVon = (hash) => (Object.hasOwn(ANSICHTEN, hash.slice(1)) ? hash.slice(1) : '');
@@ -281,12 +282,6 @@ function auszeichnen(quelle) {
   });
 }
 
-async function statistikSchalter() {
-  const box = $('statistik');
-  try { box.checked = await invoke('statistik_status'); } catch { box.disabled = true; return; }
-  box.addEventListener('change', () => { invoke('statistik_setzen', { an: box.checked }).catch(() => {}); });
-}
-
 let update = { verfuegbar: false };
 // „1.0.0-beta.1“ → „1.0.0 Beta 1“, wie in der Kopfzeile des MBP
 const versionText = (v) => { const [n, z = ''] = String(v || '').split(/-(.*)/); return z ? n + ' ' + z.charAt(0).toUpperCase() + z.slice(1).replace(/\./g, ' ') : n; };
@@ -317,7 +312,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   produktName = produkt.name || '';
   texteSetzen();
   infoSetzen();
-  statistikSchalter();
   await updateSchalter();
   $('updatepruefung').addEventListener('change', async (e) => { await invoke('update_setzen', { an: e.target.checked }).catch(() => {}); updateSchalter(); });
   window.addEventListener('hashchange', zeigeAnsicht);

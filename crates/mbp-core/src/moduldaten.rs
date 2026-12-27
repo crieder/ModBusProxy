@@ -643,6 +643,8 @@ pub fn parse(bytes: &[u8]) -> Result<(Vec<Modul>, Option<String>), String> {
     let (cvoc, cisc) = (col(&["nameplate voc", "voc"]), col(&["nameplate isc", "isc"]));
     let (cvmp, cimp) = (col(&["nameplate vpmax", "vpmax", "vmp"]), col(&["nameplate ipmax", "ipmax", "imp"]));
     let (cz, ctech) = (col(&["n_s", "cells"]), col(&["technology"]));
+    // CEC: N_s = cells in series per string, N_p = parallel strings; all cells = N_s × N_p (G282: 18 × 6 = 108)
+    let cp = head.iter().position(|c| c == "n_p");
     let stand = rows[..hi].iter().find_map(|r| date_in(&r.join(" ")));
     let cell = |r: &Vec<String>, c: Option<usize>| c.and_then(|c| r.get(c)).map(|s| s.trim().to_string()).unwrap_or_default();
     let mut out = Vec::new();
@@ -666,7 +668,7 @@ pub fn parse(bytes: &[u8]) -> Result<(Vec<Modul>, Option<String>), String> {
             isc: num(&cell(r, cisc)),
             vmp: num(&cell(r, cvmp)),
             imp: num(&cell(r, cimp)),
-            zellen: num(&cell(r, cz)).map(|v| v as u32),
+            zellen: num(&cell(r, cz)).map(|s| (s * num(&cell(r, cp)).filter(|p| *p >= 1.0).unwrap_or(1.0)) as u32),
             technik: (!tech.is_empty()).then_some(tech),
         });
     }

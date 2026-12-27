@@ -62,7 +62,7 @@ function mdCard() {
     if ((m.schritt || "").startsWith("Lade")) count = mb(m.bytes) + (known ? " von " + mb(m.total) : "") + " MB";
   }
   if (z === "fehler") say = '<span class="err-t">' + esc(m.fehler) + " " + mdKeep(m) + "</span>";
-  if (z === "zurueckgefallen" && m.aktiv) say = '<span class="warn-t">Die neue Liste ließ sich nicht verwenden. MBP nutzt wieder den Stand vom ' + esc(m.aktiv.stand) + ".</span>" + (m.grund ? ' <span class="muted">' + esc(m.grund) + "</span>" : "");
+  if (z === "zurueckgefallen" && m.aktiv) say = '<span class="warn-t">Die neue Liste ließ sich nicht verwenden. ModBusProxy nutzt wieder den Stand vom ' + esc(m.aktiv.stand) + ".</span>" + (m.grund ? ' <span class="muted">' + esc(m.grund) + "</span>" : "");
   if (z === "aktiv" && mdMsg) say = esc(mdMsg);
   const line = '<p class="mdline' + (say || count ? "" : " vh") + '"><span role="status">' + say + "</span>" + (count ? ' <span class="muted num">' + count + "</span>" : "") + "</p>";
   const dl = m.aktiv && !busy ? mdDl(m.aktiv, m.eigene) : "";
@@ -111,17 +111,14 @@ function mdSuchen(q) {
 function mdNeu() { const i = $("#md-q"); if (i && i.value.trim().length >= 2) mdSuchen(i.value); }
 // ---- Dialoge -----------------------------------------------------------------------------------
 function mdVeil() { const v = document.createElement("div"); v.id = "veil"; v.className = "dim"; document.body.appendChild(v); return v; }
-function mdPlace(p) {
-  if (innerWidth < 768) { Object.assign(p.style, { left: "12px", right: "12px", top: "auto", bottom: "12px" }); return; }
-  p.style.left = Math.max(12, (innerWidth - p.offsetWidth) / 2) + "px"; p.style.top = Math.max(12, (innerHeight - p.offsetHeight) / 3) + "px";
-}
-function mdTrap(p, e) { const f = $$("button, input, [tabindex='0']", p); const i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1) { f[e.shiftKey ? f.length - 1 : 0].focus(); e.preventDefault(); } }
+// Tab bleibt im Fenster, auch wenn der Fokus nach einem Klick in den Text auf dem Fenster selbst liegt (i < 0)
+function mdTrap(p, e) { const f = $$("button, input, [tabindex='0']", p); const i = f.indexOf(document.activeElement); if (i < 0 || (e.shiftKey ? i === 0 : i === f.length - 1)) { f[e.shiftKey ? f.length - 1 : 0].focus(); e.preventDefault(); } }
 function mdAutoDialog() {
   closePop(); popBusy = true;
   const veil = mdVeil(), back = () => { const s = $("[data-md-auto]"); s && s.focus(); };
-  const p = document.createElement("div"); p.id = "pop"; p.className = "mddlg"; p.setAttribute("role", "dialog"); p.setAttribute("aria-modal", "true"); p.setAttribute("aria-labelledby", "pop-h");
+  const p = document.createElement("div"); p.id = "pop"; p.className = "mddlg"; p.tabIndex = -1; p.setAttribute("role", "dialog"); p.setAttribute("aria-modal", "true"); p.setAttribute("aria-labelledby", "pop-h");
   p.innerHTML = '<h3 id="pop-h">Modulliste automatisch aktualisieren?</h3><div class="mdtext" tabindex="0">' + mdSrc(S.moduldaten) + '</div><div class="acts"><button class="btn" data-x>Abbrechen</button><button class="btn pri" data-y>Einschalten</button></div>';
-  document.body.appendChild(p); mdPlace(p);
+  document.body.appendChild(p);
   p.querySelector("[data-x]").focus();
   const cancel = () => { closePop(); render(); back(); };
   veil.onclick = cancel; p.querySelector("[data-x]").onclick = cancel;
@@ -131,10 +128,10 @@ function mdAutoDialog() {
 function mdDialog(anchor) {
   closePop(); popBusy = true;
   const veil = mdVeil();
-  const p = document.createElement("div"); p.id = "pop"; p.className = "mddlg"; p.setAttribute("role", "dialog"); p.setAttribute("aria-modal", "true"); p.setAttribute("aria-labelledby", "pop-h");
+  const p = document.createElement("div"); p.id = "pop"; p.className = "mddlg"; p.tabIndex = -1; p.setAttribute("role", "dialog"); p.setAttribute("aria-modal", "true"); p.setAttribute("aria-labelledby", "pop-h");
   p.innerHTML = '<h3 id="pop-h">Datei importieren</h3><p class="small">' + esc(MD_NOTE(S.moduldaten.quelle)) + '</p><div class="dropz"><label for="md-file"><b>Datei hierher ziehen</b>, <span>oder auswählen: CSV oder Excel</span></label>' +
     '<span class="frpick"><input type="file" id="md-file" accept=".csv,.xlsx,.xls"><span class="frname muted" id="md-name">Keine Datei gewählt</span></span></div><p class="mdline" role="status" id="md-st"></p><div class="acts"><button class="btn" data-x>Abbrechen</button></div>';
-  document.body.appendChild(p); mdPlace(p);
+  document.body.appendChild(p);
   const inp = p.querySelector("#md-file"), st = p.querySelector("#md-st"), zone = p.querySelector(".dropz");
   inp.focus();
   let busy = false;
@@ -149,10 +146,11 @@ function mdDialog(anchor) {
       closePop(); toast("Moduldaten geladen: " + th(j.aktiv.anzahl) + " Module."); await load(); const h = $("#moduldaten h2"); h && h.focus();
     } catch (e) { busy = false; st.className = "mdline err-t"; st.textContent = e.message + (S.moduldaten.aktiv ? " Der vorige Stand bleibt." : mdEig() ? " Es bleibt bei eigenen Modulen." : ""); inp.value = ""; }
   };
-  inp.onchange = () => { const f = inp.files[0]; const n = p.querySelector("#md-name"); n.textContent = f ? f.name : "Keine Datei gewählt"; n.classList.toggle("muted", !f); if (MD_DEMO) { st.textContent = "Demo-Ansicht: nichts importiert."; return; } send(f); };
+  const nimm = (f) => { const n = p.querySelector("#md-name"); n.textContent = f ? f.name : "Keine Datei gewählt"; n.classList.toggle("muted", !f); if (MD_DEMO) { st.textContent = "Demo-Ansicht: nichts importiert."; return; } send(f); };
+  inp.onchange = () => nimm(inp.files[0]);
   zone.ondragover = (e) => { e.preventDefault(); zone.classList.add("over"); };
   zone.ondragleave = () => zone.classList.remove("over");
-  zone.ondrop = (e) => { e.preventDefault(); zone.classList.remove("over"); send(e.dataTransfer.files[0]); };
+  zone.ondrop = (e) => { e.preventDefault(); zone.classList.remove("over"); nimm(e.dataTransfer.files[0]); };
   veil.onclick = () => { if (!busy) close(); }; p.querySelector("[data-x]").onclick = () => { if (!busy) close(); };
   p.addEventListener("keydown", (e) => { if (e.key === "Escape" && !busy) { e.preventDefault(); close(); } if (e.key === "Tab") mdTrap(p, e); });
 }

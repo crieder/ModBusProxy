@@ -29,7 +29,7 @@ async fn admin_fields_and_no_self_lockout() {
     let s = body(&mbp_web::route(&a, "GET", "/api/status", b"", "192.168.1.37", false).await);
     assert_eq!((s["admin_erlaubt"].clone(), s["admin_vorschlag"].clone()), (json!(false), json!("192.168.1.0/24")));
     assert_eq!(s["admin"]["netze"], json!(["127.0.0.1", "10.0.1.0/24"]));
-    assert_eq!(s["nutzungsstatistik"]["an"], true);
+    assert_eq!(s["nutzungsstatistik"], json!({"an": true, "art": "docker"}));
     assert!(s["statistik"].get("quelle").is_none(), "Tagesstatistik bleibt unter statistik");
     let s = body(&mbp_web::route(&a, "GET", "/api/status", b"", "10.0.1.1", false).await);
     assert_eq!((s["admin_erlaubt"].clone(), s["admin_vorschlag"].clone()), (json!(true), json!("10.0.1.0/24")));
@@ -38,7 +38,16 @@ async fn admin_fields_and_no_self_lockout() {
     let r = mbp_web::route(&a, "POST", "/api/einstellungen", br#"{"admin_nets":["192.168.1.0/24","10.0.1.1"],"statistik":false}"#, "10.0.1.1", false).await;
     assert_eq!(r.code, 200);
     let s = body(&mbp_web::route(&a, "GET", "/api/status", b"", "192.168.1.37", false).await);
-    assert_eq!((s["admin_erlaubt"].clone(), s["nutzungsstatistik"]["an"].clone()), (json!(true), json!(false)));
+    assert_eq!((s["admin_erlaubt"].clone(), s["nutzungsstatistik"]["an"].clone()), (json!(true), json!(true)));
+}
+
+#[tokio::test]
+async fn no_statistics_notice_route() {
+    let a = app("hinweis");
+    let r = mbp_web::route(&a, "POST", "/api/statistik/hinweis", b"{}", "10.0.1.1", false).await;
+    assert_eq!(r.code, 404);
+    let s = body(&mbp_web::route(&a, "GET", "/api/status", b"", "10.0.1.1", false).await);
+    assert!(s["nutzungsstatistik"].get("kennung").is_none() && s["nutzungsstatistik"].get("hinweis_offen").is_none());
 }
 
 #[tokio::test]
